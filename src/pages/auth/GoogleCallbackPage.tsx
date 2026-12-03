@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import axios from 'axios'
 import { PawPrint } from 'lucide-react'
-import { useAuth } from '../context/useAuth'
-import type { ApiErrorResponse } from '../types/auth'
+import { useAuth } from '../../context/useAuth'
+import type { ApiErrorResponse } from '../../types/auth'
 
 export function GoogleCallbackPage() {
   const [searchParams] = useSearchParams()

@@ -2,9 +2,9 @@ import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import axios from 'axios'
 import { PawPrint, UserPlus } from 'lucide-react'
-import { GoogleAuthButton } from '../components/GoogleAuthButton'
-import { useAuth } from '../context/useAuth'
-import type { ApiErrorResponse, ValidationErrors } from '../types/auth'
+import { GoogleAuthButton } from '../../components/auth'
+import { useAuth } from '../../context/useAuth'
+import type { ApiErrorResponse, ValidationErrors } from '../../types/auth'
 
 export function RegisterPage() {
   const { register } = useAuth()

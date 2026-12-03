@@ -9,17 +9,28 @@ import {
   Plus,
   Users,
 } from 'lucide-react'
-import { useAuth } from '../context/useAuth'
-import type { SearchablePal } from '../types/pet'
-import { PalListItem } from './pet'
-import { Avatar, SearchInput } from './ui'
+import { useAuth } from '../../context/useAuth'
+import { petProfileService } from '../../services/petProfileService'
+import type { PalStatus, SearchablePal } from '../../types/pet'
+import { Avatar, SearchInput } from '../ui'
+import { PalListItem } from './PalListItem'
 
 export type { SearchablePal }
+
+const FALLBACK_AVATAR_COLORS = [
+  'bg-amber-500',
+  'bg-orange-500',
+  'bg-sky-500',
+  'bg-violet-500',
+  'bg-rose-500',
+  'bg-teal-500',
+]
 
 interface PetProfileHeaderProps {
   title?: string
   subtitle?: string
   showSwitchPet?: boolean
+  showSearch?: boolean
   searchablePals?: SearchablePal[]
   onTogglePal?: (palId: number) => void
 }
@@ -27,16 +38,52 @@ interface PetProfileHeaderProps {
 export function PetProfileHeader({
   title = 'PawPilot',
   showSwitchPet = true,
+  showSearch = true,
   searchablePals,
   onTogglePal,
 }: PetProfileHeaderProps) {
-  const { user, logout } = useAuth()
+  const { user, profileIncomplete, logout } = useAuth()
   const navigate = useNavigate()
   const menuRef = useRef<HTMLDivElement>(null)
 
   const [isLoggingOut, setIsLoggingOut] = useState(false)
   const [isMenuOpen, setIsMenuOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
+  const [internalPals, setInternalPals] = useState<SearchablePal[]>([])
+
+  const isControlledSearch = Boolean(searchablePals && onTogglePal)
+
+  useEffect(() => {
+    if (!showSearch || isControlledSearch || profileIncomplete) {
+      return
+    }
+
+    let isMounted = true
+
+    petProfileService
+      .getPalSuggestions()
+      .then((fetchedPals) => {
+        if (!isMounted) return
+        setInternalPals(
+          fetchedPals.map((pal, index) => ({
+            id: pal.id,
+            name: pal.name,
+            species: pal.species,
+            breed: pal.breed,
+            avatarColor:
+              FALLBACK_AVATAR_COLORS[index % FALLBACK_AVATAR_COLORS.length],
+            status: 'none',
+          })),
+        )
+      })
+      .catch(() => {
+        // Keep header search resilient even if suggestions fail to load.
+      })
+
+    return () => {
+      isMounted = false
+    }
+  }, [showSearch, isControlledSearch, profileIncomplete])
 
   useEffect(() => {
     if (!isMenuOpen) return
@@ -61,16 +108,33 @@ export function PetProfileHeader({
     }
   }, [isMenuOpen])
 
+  function handleInternalTogglePal(palId: number) {
+    setInternalPals((prev) =>
+      prev.map((pal) => {
+        if (pal.id !== palId) return pal
+        const nextStatus: PalStatus =
+          pal.status === 'none'
+            ? 'requested'
+            : pal.status === 'requested'
+              ? 'connected'
+              : 'none'
+        return { ...pal, status: nextStatus }
+      }),
+    )
+  }
+
+  const activePals = searchablePals ?? internalPals
+  const activeTogglePal = onTogglePal ?? handleInternalTogglePal
+
   const trimmedQuery = searchQuery.trim().toLowerCase()
-  const searchResults =
-    searchablePals && trimmedQuery
-      ? searchablePals.filter(
-          (pal) =>
-            pal.name.toLowerCase().includes(trimmedQuery) ||
-            pal.species.toLowerCase().includes(trimmedQuery) ||
-            (pal.breed?.toLowerCase().includes(trimmedQuery) ?? false),
-        )
-      : []
+  const searchResults = trimmedQuery
+    ? activePals.filter(
+        (pal) =>
+          pal.name.toLowerCase().includes(trimmedQuery) ||
+          pal.species.toLowerCase().includes(trimmedQuery) ||
+          (pal.breed?.toLowerCase().includes(trimmedQuery) ?? false),
+      )
+    : []
 
   async function handleLogout() {
     setIsLoggingOut(true)
@@ -97,7 +161,7 @@ export function PetProfileHeader({
         </Link>
 
         {/* Center: Compact Pet/Pal Search */}
-        {searchablePals && onTogglePal && (
+        {showSearch && (
           <div className="relative flex-1 max-w-sm">
             <SearchInput
               value={searchQuery}
@@ -118,7 +182,8 @@ export function PetProfileHeader({
                       <PalListItem
                         key={pal.id}
                         pal={pal}
-                        onTogglePal={onTogglePal}
+                        onTogglePal={activeTogglePal}
+                        onSelectPalLink={() => setSearchQuery('')}
                         avatarSize="sm"
                       />
                     ))}

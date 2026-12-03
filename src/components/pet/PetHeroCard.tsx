@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { UserPlus } from 'lucide-react'
 import type { PetProfile } from '../../types/pet'
 import { Avatar, Badge, Card } from '../ui'
@@ -10,6 +11,7 @@ interface PetHeroCardProps {
   palsCount: number
   pawsCount: number
   showAddPalAction?: boolean
+  actionSlot?: ReactNode
 }
 
 export function PetHeroCard({
@@ -20,6 +22,7 @@ export function PetHeroCard({
   palsCount,
   pawsCount,
   showAddPalAction = false,
+  actionSlot,
 }: PetHeroCardProps) {
   return (
     <Card padding="none" className="overflow-hidden">
@@ -33,7 +36,7 @@ export function PetHeroCard({
               shape="rounded"
               colorClass="border-4 border-white bg-emerald-600 text-white shadow-md"
             />
-            <div className="pb-1">
+            <div className="pt-2">
               <h1 className="text-2xl font-bold text-slate-900">{pet.name}</h1>
               <p className="text-sm text-slate-500">@{handle}</p>
             </div>
@@ -52,15 +55,16 @@ export function PetHeroCard({
               <p className="text-lg font-bold text-slate-900">{pawsCount}</p>
               <p className="text-xs text-slate-500">Paws</p>
             </div>
-            {showAddPalAction && (
-              <a
-                href="#find-pals"
-                className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500 px-4 py-2 text-sm font-semibold text-white shadow-xs transition hover:bg-amber-600 active:bg-amber-700"
-              >
-                <UserPlus className="h-4 w-4" />
-                Add Pal
-              </a>
-            )}
+            {actionSlot ??
+              (showAddPalAction && (
+                <a
+                  href="#find-pals"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500 px-4 py-2 text-sm font-semibold text-white shadow-xs transition hover:bg-amber-600 active:bg-amber-700"
+                >
+                  <UserPlus className="h-4 w-4" />
+                  Add Pal
+                </a>
+              ))}
           </div>
         </div>
 
@@ -86,4 +90,3 @@ export function PetHeroCard({
     </Card>
   )
 }
-

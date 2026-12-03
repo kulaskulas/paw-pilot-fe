@@ -2,9 +2,9 @@ import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import axios from 'axios'
 import { ArrowLeft, KeyRound, LogOut, PawPrint } from 'lucide-react'
-import { useAuth } from '../context/useAuth'
-import { authService } from '../services/authService'
-import type { ApiErrorResponse, ValidationErrors } from '../types/auth'
+import { useAuth } from '../../context/useAuth'
+import { authService } from '../../services/authService'
+import type { ApiErrorResponse, ValidationErrors } from '../../types/auth'
 
 export function ChangePasswordPage() {
   const { logout } = useAuth()

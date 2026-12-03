@@ -1,3 +1,8 @@
+export interface PetOwner {
+  id: number
+  name: string
+}
+
 export interface PetProfile {
   id: number
   user_id: number
@@ -7,6 +12,7 @@ export interface PetProfile {
   gender: string
   date_of_birth: string | null
   is_selected?: boolean
+  user?: PetOwner
   created_at?: string
   updated_at?: string
 }

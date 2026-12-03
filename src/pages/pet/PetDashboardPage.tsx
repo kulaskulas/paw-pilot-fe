@@ -1,24 +1,24 @@
 import { useEffect, useState } from 'react'
 import { Link, Navigate, useParams } from 'react-router'
 import axios from 'axios'
-import { PetProfileHeader } from '../components/PetProfileHeader'
 import {
   FeedPostCard,
   PalsSuggestionsCard,
   PetAboutCard,
   PetHeroCard,
+  PetProfileHeader,
   PostComposerCard,
-} from '../components/pet'
-import { Card } from '../components/ui'
-import { useAuth } from '../context/useAuth'
-import { petProfileService } from '../services/petProfileService'
-import type { ApiErrorResponse } from '../types/auth'
+} from '../../components/pet'
+import { Card } from '../../components/ui'
+import { useAuth } from '../../context/useAuth'
+import { petProfileService } from '../../services/petProfileService'
+import type { ApiErrorResponse } from '../../types/auth'
 import type {
   FeedPost,
   PalStatus,
   PetProfile,
   SearchablePal,
-} from '../types/pet'
+} from '../../types/pet'
 
 const PAL_AVATAR_COLORS = [
   'bg-amber-500',

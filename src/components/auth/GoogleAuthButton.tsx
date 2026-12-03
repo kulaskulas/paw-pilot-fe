@@ -1,4 +1,4 @@
-import { BACKEND_URL } from '../lib/api'
+import { BACKEND_URL } from '../../lib/api'
 
 interface GoogleAuthButtonProps {
   label?: string

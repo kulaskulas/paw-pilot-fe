@@ -2,10 +2,10 @@ import { useState, type FormEvent } from 'react'
 import { Navigate, useNavigate } from 'react-router'
 import axios from 'axios'
 import { PawPrint } from 'lucide-react'
-import { PetProfileHeader } from '../components/PetProfileHeader'
-import { useAuth } from '../context/useAuth'
-import { petProfileService } from '../services/petProfileService'
-import type { ApiErrorResponse, ValidationErrors } from '../types/auth'
+import { PetProfileHeader } from '../../components/pet'
+import { useAuth } from '../../context/useAuth'
+import { petProfileService } from '../../services/petProfileService'
+import type { ApiErrorResponse, ValidationErrors } from '../../types/auth'
 
 export function CreatePetProfilePage() {
   const { profileIncomplete } = useAuth()

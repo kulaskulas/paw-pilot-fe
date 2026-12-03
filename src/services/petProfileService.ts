@@ -44,4 +44,11 @@ export const petProfileService = {
     )
     return data.pals
   },
+
+  async getPalProfile(id: number): Promise<PetProfile> {
+    const { data } = await api.get<{ pet: PetProfile }>(
+      `/pet-profile/pals/${id}`,
+    )
+    return data.pet
+  },
 }

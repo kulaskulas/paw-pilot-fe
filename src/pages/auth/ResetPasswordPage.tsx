@@ -2,8 +2,8 @@ import { useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import axios from 'axios'
 import { CheckCircle2, KeyRound, PawPrint } from 'lucide-react'
-import { authService } from '../services/authService'
-import type { ApiErrorResponse, ValidationErrors } from '../types/auth'
+import { authService } from '../../services/authService'
+import type { ApiErrorResponse, ValidationErrors } from '../../types/auth'
 
 export function ResetPasswordPage() {
   const [searchParams] = useSearchParams()

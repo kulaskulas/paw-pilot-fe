@@ -1,5 +1,5 @@
 import { Check, Clock, UserPlus } from 'lucide-react'
-import type { PalStatus } from '../types/pet'
+import type { PalStatus } from '../../types/pet'
 
 export type { PalStatus }
 

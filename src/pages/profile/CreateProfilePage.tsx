@@ -2,9 +2,9 @@ import { useState, type FormEvent } from 'react'
 import { Navigate, useNavigate } from 'react-router'
 import axios from 'axios'
 import { CheckCircle2, LogOut, PawPrint } from 'lucide-react'
-import { useAuth } from '../context/useAuth'
-import { profileService } from '../services/profileService'
-import type { ApiErrorResponse, ValidationErrors } from '../types/auth'
+import { useAuth } from '../../context/useAuth'
+import { profileService } from '../../services/profileService'
+import type { ApiErrorResponse, ValidationErrors } from '../../types/auth'
 
 function splitFullName(fullName?: string): {
   firstName: string
