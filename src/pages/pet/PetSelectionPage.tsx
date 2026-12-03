@@ -5,7 +5,7 @@ import { Plus } from 'lucide-react'
 import { PetProfileCard, PetProfileHeader } from '../../components/pet'
 import { Alert } from '../../components/ui'
 import { useAuth } from '../../context/useAuth'
-import { petProfileService } from '../../services/petProfileService'
+import { usePetStore } from '../../store'
 import type { ApiErrorResponse } from '../../types/auth'
 import type { PetProfile } from '../../types/pet'
 
@@ -19,10 +19,12 @@ const AVATAR_GRADIENTS = [
 
 export function PetSelectionPage() {
   const { profileIncomplete } = useAuth()
+  const pets = usePetStore((state) => state.pets)
+  const isLoadingPets = usePetStore((state) => state.isLoadingPets)
+  const fetchPets = usePetStore((state) => state.fetchPets)
+  const selectPet = usePetStore((state) => state.selectPet)
   const navigate = useNavigate()
 
-  const [pets, setPets] = useState<PetProfile[]>([])
-  const [isLoading, setIsLoading] = useState(true)
   const [selectingPetId, setSelectingPetId] = useState<number | null>(null)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
 
@@ -33,32 +35,21 @@ export function PetSelectionPage() {
 
     let isMounted = true
 
-    petProfileService
-      .getPetProfiles()
-      .then((fetchedPets) => {
-        if (!isMounted) return
-        setPets(fetchedPets)
-      })
-      .catch((error: unknown) => {
-        if (!isMounted) return
-        if (axios.isAxiosError<ApiErrorResponse>(error)) {
-          setErrorMessage(
-            error.response?.data?.message || 'Unable to load your pets.',
-          )
-        } else {
-          setErrorMessage('An unexpected error occurred while loading pets.')
-        }
-      })
-      .finally(() => {
-        if (isMounted) {
-          setIsLoading(false)
-        }
-      })
+    fetchPets().catch((error: unknown) => {
+      if (!isMounted) return
+      if (axios.isAxiosError<ApiErrorResponse>(error)) {
+        setErrorMessage(
+          error.response?.data?.message || 'Unable to load your pets.',
+        )
+      } else {
+        setErrorMessage('An unexpected error occurred while loading pets.')
+      }
+    })
 
     return () => {
       isMounted = false
     }
-  }, [profileIncomplete])
+  }, [profileIncomplete, fetchPets])
 
   if (profileIncomplete) {
     return <Navigate to="/create-profile" replace />
@@ -69,7 +60,7 @@ export function PetSelectionPage() {
     setSelectingPetId(pet.id)
 
     try {
-      await petProfileService.selectPetProfile(pet.id)
+      await selectPet(pet.id)
       navigate(`/pets/${pet.id}`)
     } catch (error: unknown) {
       if (axios.isAxiosError<ApiErrorResponse>(error)) {
@@ -104,7 +95,7 @@ export function PetSelectionPage() {
           </Alert>
         )}
 
-        {isLoading ? (
+        {isLoadingPets && pets.length === 0 ? (
           <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {[1, 2, 3].map((item) => (
               <div

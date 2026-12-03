@@ -10,80 +10,46 @@ import {
   Users,
 } from 'lucide-react'
 import { useAuth } from '../../context/useAuth'
-import { petProfileService } from '../../services/petProfileService'
-import type { PalStatus, SearchablePal } from '../../types/pet'
+import { usePetStore } from '../../store'
+import type { SearchablePal } from '../../types/pet'
 import { Avatar, SearchInput } from '../ui'
 import { PalListItem } from './PalListItem'
 
 export type { SearchablePal }
-
-const FALLBACK_AVATAR_COLORS = [
-  'bg-amber-500',
-  'bg-orange-500',
-  'bg-sky-500',
-  'bg-violet-500',
-  'bg-rose-500',
-  'bg-teal-500',
-]
 
 interface PetProfileHeaderProps {
   title?: string
   subtitle?: string
   showSwitchPet?: boolean
   showSearch?: boolean
-  searchablePals?: SearchablePal[]
-  onTogglePal?: (palId: number) => void
 }
 
 export function PetProfileHeader({
   title = 'PawPilot',
   showSwitchPet = true,
   showSearch = true,
-  searchablePals,
-  onTogglePal,
 }: PetProfileHeaderProps) {
   const { user, profileIncomplete, logout } = useAuth()
+  const palSuggestions = usePetStore((state) => state.palSuggestions)
+  const fetchPalSuggestions = usePetStore((state) => state.fetchPalSuggestions)
+  const togglePalStatus = usePetStore((state) => state.togglePalStatus)
+
   const navigate = useNavigate()
   const menuRef = useRef<HTMLDivElement>(null)
 
   const [isLoggingOut, setIsLoggingOut] = useState(false)
   const [isMenuOpen, setIsMenuOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
-  const [internalPals, setInternalPals] = useState<SearchablePal[]>([])
-
-  const isControlledSearch = Boolean(searchablePals && onTogglePal)
 
   useEffect(() => {
-    if (!showSearch || isControlledSearch || profileIncomplete) {
+    if (!showSearch || profileIncomplete || palSuggestions.length > 0) {
       return
     }
 
-    let isMounted = true
-
-    petProfileService
-      .getPalSuggestions()
-      .then((fetchedPals) => {
-        if (!isMounted) return
-        setInternalPals(
-          fetchedPals.map((pal, index) => ({
-            id: pal.id,
-            name: pal.name,
-            species: pal.species,
-            breed: pal.breed,
-            avatarColor:
-              FALLBACK_AVATAR_COLORS[index % FALLBACK_AVATAR_COLORS.length],
-            status: 'none',
-          })),
-        )
-      })
-      .catch(() => {
-        // Keep header search resilient even if suggestions fail to load.
-      })
-
-    return () => {
-      isMounted = false
-    }
-  }, [showSearch, isControlledSearch, profileIncomplete])
+    void fetchPalSuggestions().catch(() => {
+      // Keep header search resilient if suggestions fail to load.
+    })
+  }, [showSearch, profileIncomplete, palSuggestions.length, fetchPalSuggestions])
 
   useEffect(() => {
     if (!isMenuOpen) return
@@ -108,27 +74,9 @@ export function PetProfileHeader({
     }
   }, [isMenuOpen])
 
-  function handleInternalTogglePal(palId: number) {
-    setInternalPals((prev) =>
-      prev.map((pal) => {
-        if (pal.id !== palId) return pal
-        const nextStatus: PalStatus =
-          pal.status === 'none'
-            ? 'requested'
-            : pal.status === 'requested'
-              ? 'connected'
-              : 'none'
-        return { ...pal, status: nextStatus }
-      }),
-    )
-  }
-
-  const activePals = searchablePals ?? internalPals
-  const activeTogglePal = onTogglePal ?? handleInternalTogglePal
-
   const trimmedQuery = searchQuery.trim().toLowerCase()
   const searchResults = trimmedQuery
-    ? activePals.filter(
+    ? palSuggestions.filter(
         (pal) =>
           pal.name.toLowerCase().includes(trimmedQuery) ||
           pal.species.toLowerCase().includes(trimmedQuery) ||
@@ -182,7 +130,7 @@ export function PetProfileHeader({
                       <PalListItem
                         key={pal.id}
                         pal={pal}
-                        onTogglePal={activeTogglePal}
+                        onTogglePal={togglePalStatus}
                         onSelectPalLink={() => setSearchQuery('')}
                         avatarSize="sm"
                       />

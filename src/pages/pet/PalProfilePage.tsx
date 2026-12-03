@@ -12,8 +12,9 @@ import {
 import { Card } from '../../components/ui'
 import { useAuth } from '../../context/useAuth'
 import { petProfileService } from '../../services/petProfileService'
+import { usePetStore } from '../../store'
 import type { ApiErrorResponse } from '../../types/auth'
-import type { FeedPost, PalStatus, PetProfile } from '../../types/pet'
+import type { PetProfile } from '../../types/pet'
 
 function formatAge(dateOfBirth: string | null): string | null {
   if (!dateOfBirth) return null
@@ -35,6 +36,8 @@ function formatAge(dateOfBirth: string | null): string | null {
   return years === 1 ? '1 year old' : `${years} years old`
 }
 
+const EMPTY_POSTS: never[] = []
+
 export function PalProfilePage() {
   const { palId } = useParams<{ palId: string }>()
   const { user, profileIncomplete } = useAuth()
@@ -43,13 +46,21 @@ export function PalProfilePage() {
   const numericPalId = Number(palId)
   const isValidPalId = Number.isInteger(numericPalId) && numericPalId > 0
 
+  const palStatus = usePetStore(
+    (state) => state.palStatusById[numericPalId] ?? 'none',
+  )
+  const posts = usePetStore(
+    (state) => state.postsByPetId[numericPalId] ?? EMPTY_POSTS,
+  )
+  const togglePalStatus = usePetStore((state) => state.togglePalStatus)
+  const ensureWelcomePost = usePetStore((state) => state.ensureWelcomePost)
+  const togglePostLike = usePetStore((state) => state.togglePostLike)
+
   const [pal, setPal] = useState<PetProfile | null>(null)
   const [isLoading, setIsLoading] = useState(isValidPalId)
   const [errorMessage, setErrorMessage] = useState<string | null>(() =>
     isValidPalId ? null : 'Invalid pal profile ID.',
   )
-  const [palStatus, setPalStatus] = useState<PalStatus>('none')
-  const [posts, setPosts] = useState<FeedPost[]>([])
 
   useEffect(() => {
     if (profileIncomplete || !isValidPalId) {
@@ -63,17 +74,7 @@ export function PalProfilePage() {
       .then((fetchedPal) => {
         if (!isMounted) return
         setPal(fetchedPal)
-        setPosts([
-          {
-            id: `pal-intro-${fetchedPal.id}`,
-            content: `Hi there! I'm ${fetchedPal.name}, a ${fetchedPal.gender.toLowerCase()} ${fetchedPal.breed ? `${fetchedPal.breed} ` : ''}${fetchedPal.species.toLowerCase()}. Let's be pals on PawPilot!`,
-            mood: 'Playtime',
-            createdAt: 'Recently joined',
-            likes: 3,
-            liked: false,
-            comments: 0,
-          },
-        ])
+        ensureWelcomePost(fetchedPal, true)
       })
       .catch((error: unknown) => {
         if (!isMounted) return
@@ -94,34 +95,10 @@ export function PalProfilePage() {
     return () => {
       isMounted = false
     }
-  }, [numericPalId, isValidPalId, profileIncomplete])
+  }, [numericPalId, isValidPalId, profileIncomplete, ensureWelcomePost])
 
   if (profileIncomplete) {
     return <Navigate to="/create-profile" replace />
-  }
-
-  function handleTogglePalStatus() {
-    setPalStatus((prev) =>
-      prev === 'none'
-        ? 'requested'
-        : prev === 'requested'
-          ? 'connected'
-          : 'none',
-    )
-  }
-
-  function handleToggleLike(postId: string) {
-    setPosts((prev) =>
-      prev.map((post) =>
-        post.id === postId
-          ? {
-              ...post,
-              liked: !post.liked,
-              likes: post.liked ? post.likes - 1 : post.likes + 1,
-            }
-          : post,
-      ),
-    )
   }
 
   const handle = pal
@@ -182,7 +159,7 @@ export function PalProfilePage() {
                 ) : (
                   <AddPalButton
                     status={palStatus}
-                    onClick={handleTogglePalStatus}
+                    onClick={() => togglePalStatus(pal.id)}
                   />
                 )
               }
@@ -204,7 +181,7 @@ export function PalProfilePage() {
                     petName={pal.name}
                     petSpecies={pal.species}
                     handle={handle}
-                    onToggleLike={handleToggleLike}
+                    onToggleLike={(postId) => togglePostLike(pal.id, postId)}
                   />
                 ))}
               </div>
@@ -215,4 +192,3 @@ export function PalProfilePage() {
     </div>
   )
 }
-

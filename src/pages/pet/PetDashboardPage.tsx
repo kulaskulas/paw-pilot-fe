@@ -12,22 +12,9 @@ import {
 import { Card } from '../../components/ui'
 import { useAuth } from '../../context/useAuth'
 import { petProfileService } from '../../services/petProfileService'
+import { usePetStore } from '../../store'
 import type { ApiErrorResponse } from '../../types/auth'
-import type {
-  FeedPost,
-  PalStatus,
-  PetProfile,
-  SearchablePal,
-} from '../../types/pet'
-
-const PAL_AVATAR_COLORS = [
-  'bg-amber-500',
-  'bg-orange-500',
-  'bg-sky-500',
-  'bg-violet-500',
-  'bg-rose-500',
-  'bg-teal-500',
-]
+import type { PetProfile } from '../../types/pet'
 
 function formatAge(dateOfBirth: string | null): string | null {
   if (!dateOfBirth) return null
@@ -49,6 +36,8 @@ function formatAge(dateOfBirth: string | null): string | null {
   return years === 1 ? '1 year old' : `${years} years old`
 }
 
+const EMPTY_POSTS: never[] = []
+
 export function PetDashboardPage() {
   const { petId } = useParams<{ petId: string }>()
   const { user, profileIncomplete } = useAuth()
@@ -56,14 +45,24 @@ export function PetDashboardPage() {
   const numericPetId = Number(petId)
   const isValidPetId = Number.isInteger(numericPetId) && numericPetId > 0
 
+  const palSuggestions = usePetStore((state) => state.palSuggestions)
+  const isLoadingPals = usePetStore((state) => state.isLoadingPals)
+  const posts = usePetStore(
+    (state) => state.postsByPetId[numericPetId] ?? EMPTY_POSTS,
+  )
+  const selectPet = usePetStore((state) => state.selectPet)
+  const setActivePet = usePetStore((state) => state.setActivePet)
+  const fetchPalSuggestions = usePetStore((state) => state.fetchPalSuggestions)
+  const togglePalStatus = usePetStore((state) => state.togglePalStatus)
+  const ensureWelcomePost = usePetStore((state) => state.ensureWelcomePost)
+  const addPost = usePetStore((state) => state.addPost)
+  const togglePostLike = usePetStore((state) => state.togglePostLike)
+
   const [pet, setPet] = useState<PetProfile | null>(null)
   const [isLoading, setIsLoading] = useState(isValidPetId)
   const [errorMessage, setErrorMessage] = useState<string | null>(() =>
     isValidPetId ? null : 'Invalid pet profile ID.',
   )
-  const [posts, setPosts] = useState<FeedPost[]>([])
-  const [suggestedPals, setSuggestedPals] = useState<SearchablePal[]>([])
-  const [isLoadingPals, setIsLoadingPals] = useState(isValidPetId)
 
   useEffect(() => {
     if (profileIncomplete || !isValidPetId) {
@@ -78,34 +77,17 @@ export function PetDashboardPage() {
         if (!isMounted) return
 
         if (!fetchedPet.is_selected) {
-          await petProfileService.selectPetProfile(fetchedPet.id)
+          await selectPet(fetchedPet.id)
+        } else {
+          setActivePet(fetchedPet)
         }
 
-        const fetchedPals = await petProfileService.getPalSuggestions()
+        await fetchPalSuggestions()
 
         if (!isMounted) return
-        setPet({ ...fetchedPet, is_selected: true })
-        setSuggestedPals(
-          fetchedPals.map((pal, index) => ({
-            id: pal.id,
-            name: pal.name,
-            species: pal.species,
-            breed: pal.breed,
-            avatarColor: PAL_AVATAR_COLORS[index % PAL_AVATAR_COLORS.length],
-            status: 'none',
-          })),
-        )
-        setPosts([
-          {
-            id: `welcome-${fetchedPet.id}`,
-            content: `Hello PawPilot! I'm ${fetchedPet.name}, a ${fetchedPet.gender.toLowerCase()} ${fetchedPet.breed ? `${fetchedPet.breed} ` : ''}${fetchedPet.species.toLowerCase()}. Excited to share my daily adventures here!`,
-            mood: 'Playtime',
-            createdAt: 'Just now',
-            likes: 1,
-            liked: false,
-            comments: 0,
-          },
-        ])
+        const selectedPet = { ...fetchedPet, is_selected: true }
+        setPet(selectedPet)
+        ensureWelcomePost(selectedPet, false)
       })
       .catch((error: unknown) => {
         if (!isMounted) return
@@ -120,62 +102,27 @@ export function PetDashboardPage() {
       .finally(() => {
         if (isMounted) {
           setIsLoading(false)
-          setIsLoadingPals(false)
         }
       })
 
     return () => {
       isMounted = false
     }
-  }, [numericPetId, isValidPetId, profileIncomplete])
+  }, [
+    numericPetId,
+    isValidPetId,
+    profileIncomplete,
+    selectPet,
+    setActivePet,
+    fetchPalSuggestions,
+    ensureWelcomePost,
+  ])
 
   if (profileIncomplete) {
     return <Navigate to="/create-profile" replace />
   }
 
-  function handlePublishPost(content: string, mood: string) {
-    const newPost: FeedPost = {
-      id: `${Date.now()}`,
-      content,
-      mood,
-      createdAt: 'Just now',
-      likes: 0,
-      liked: false,
-      comments: 0,
-    }
-    setPosts((prev) => [newPost, ...prev])
-  }
-
-  function handleToggleLike(postId: string) {
-    setPosts((prev) =>
-      prev.map((post) =>
-        post.id === postId
-          ? {
-              ...post,
-              liked: !post.liked,
-              likes: post.liked ? post.likes - 1 : post.likes + 1,
-            }
-          : post,
-      ),
-    )
-  }
-
-  function handleTogglePal(palId: number) {
-    setSuggestedPals((prev) =>
-      prev.map((pal) => {
-        if (pal.id !== palId) return pal
-        const nextStatus: PalStatus =
-          pal.status === 'none'
-            ? 'requested'
-            : pal.status === 'requested'
-              ? 'connected'
-              : 'none'
-        return { ...pal, status: nextStatus }
-      }),
-    )
-  }
-
-  const connectedPalsCount = suggestedPals.filter(
+  const connectedPalsCount = palSuggestions.filter(
     (pal) => pal.status === 'connected',
   ).length
   const totalPawsCount = posts.reduce((sum, post) => sum + post.likes, 0)
@@ -187,11 +134,7 @@ export function PetDashboardPage() {
 
   return (
     <div className="min-h-screen bg-slate-50">
-      <PetProfileHeader
-        title={pet ? `${pet.name}'s Feed` : 'Pet Dashboard'}
-        searchablePals={suggestedPals}
-        onTogglePal={handleTogglePal}
-      />
+      <PetProfileHeader title={pet ? `${pet.name}'s Feed` : 'Pet Dashboard'} />
 
       <main className="mx-auto max-w-5xl px-4 py-8">
         {isLoading ? (
@@ -229,17 +172,17 @@ export function PetDashboardPage() {
                 <PalsSuggestionsCard
                   petName={pet.name}
                   petSpecies={pet.species}
-                  pals={suggestedPals}
+                  pals={palSuggestions}
                   connectedCount={connectedPalsCount}
                   isLoading={isLoadingPals}
-                  onTogglePal={handleTogglePal}
+                  onTogglePal={togglePalStatus}
                 />
               </aside>
 
               <div className="space-y-5 lg:col-span-2">
                 <PostComposerCard
                   petName={pet.name}
-                  onPublish={handlePublishPost}
+                  onPublish={(content, mood) => addPost(pet.id, content, mood)}
                 />
 
                 <div className="space-y-4">
@@ -250,7 +193,7 @@ export function PetDashboardPage() {
                       petName={pet.name}
                       petSpecies={pet.species}
                       handle={handle}
-                      onToggleLike={handleToggleLike}
+                      onToggleLike={(postId) => togglePostLike(pet.id, postId)}
                     />
                   ))}
                 </div>
