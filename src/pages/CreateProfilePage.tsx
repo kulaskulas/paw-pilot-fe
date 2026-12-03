@@ -6,12 +6,29 @@ import { useAuth } from '../context/useAuth'
 import { profileService } from '../services/profileService'
 import type { ApiErrorResponse, ValidationErrors } from '../types/auth'
 
+function splitFullName(fullName?: string): {
+  firstName: string
+  lastName: string
+} {
+  const trimmed = fullName?.trim() ?? ''
+  if (!trimmed) {
+    return { firstName: '', lastName: '' }
+  }
+
+  const parts = trimmed.split(/\s+/)
+  return {
+    firstName: parts[0] ?? '',
+    lastName: parts.slice(1).join(' '),
+  }
+}
+
 export function CreateProfilePage() {
   const { user, profileIncomplete, refreshUser, logout } = useAuth()
   const navigate = useNavigate()
 
-  const [firstName, setFirstName] = useState('')
-  const [lastName, setLastName] = useState('')
+  const initialName = splitFullName(user?.name)
+  const [firstName, setFirstName] = useState(initialName.firstName)
+  const [lastName, setLastName] = useState(initialName.lastName)
   const [phoneNumber, setPhoneNumber] = useState('')
   const [address, setAddress] = useState('')
   const [errorMessage, setErrorMessage] = useState<string | null>(null)

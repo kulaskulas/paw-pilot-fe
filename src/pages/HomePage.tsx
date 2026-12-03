@@ -35,6 +35,14 @@ export function HomePage() {
 
           <div className="flex items-center gap-2.5">
             <Link
+              to="/pets"
+              className="inline-flex items-center gap-2 rounded-lg border border-emerald-300 bg-emerald-50 px-3.5 py-2 text-sm font-medium text-emerald-700 transition hover:bg-emerald-100"
+            >
+              <PawPrint className="h-4 w-4" />
+              Pet profiles
+            </Link>
+
+            <Link
               to="/change-password"
               className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
             >
