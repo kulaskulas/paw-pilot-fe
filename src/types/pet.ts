@@ -12,6 +12,8 @@ export interface PetProfile {
   gender: string
   date_of_birth: string | null
   is_selected?: boolean
+  accepted_pals_count?: number
+  pal_status?: PalStatus
   user?: PetOwner
   created_at?: string
   updated_at?: string
@@ -57,4 +59,12 @@ export interface FeedPost {
   likes: number
   liked: boolean
   comments: number
+}
+export interface PalListItem {
+  id: number
+  name: string
+  species: string
+  breed: string | null
+  avatarColor: string
+  status: PalStatus
 }

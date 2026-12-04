@@ -21,10 +21,16 @@ const CreatePetProfilePage = lazy(() =>
     default: m.CreatePetProfilePage,
   })),
 )
+const PalListsPage = lazy(() =>
+  import('../pages/pet/PalListsPage').then((m) => ({
+    default: m.PalListsPage,
+  })),
+)
 
 export const petRoutes: RouteObject[] = [
   { path: '/pets', element: createElement(PetSelectionPage) },
   { path: '/pets/:petId', element: createElement(PetDashboardPage) },
+  { path: '/pals/lists', element: createElement(PalListsPage) },
   { path: '/pals/:palId', element: createElement(PalProfilePage) },
   { path: '/pet-profile/create', element: createElement(CreatePetProfilePage) },
 ]

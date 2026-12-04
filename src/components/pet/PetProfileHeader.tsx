@@ -30,11 +30,10 @@ export function PetProfileHeader({
   showSwitchPet = true,
   showSearch = true,
 }: PetProfileHeaderProps) {
-  const { user, profileIncomplete, logout } = useAuth()
+  const { user, logout } = useAuth()
   const palSuggestions = usePetStore((state) => state.palSuggestions)
   const pendingPalIds = usePetStore((state) => state.pendingPalIds)
   const dismissingPalIds = usePetStore((state) => state.dismissingPalIds)
-  const fetchPalSuggestions = usePetStore((state) => state.fetchPalSuggestions)
   const addPal = usePetStore((state) => state.addPal)
 
   const navigate = useNavigate()
@@ -43,16 +42,6 @@ export function PetProfileHeader({
   const [isLoggingOut, setIsLoggingOut] = useState(false)
   const [isMenuOpen, setIsMenuOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
-
-  useEffect(() => {
-    if (!showSearch || profileIncomplete || palSuggestions.length > 0) {
-      return
-    }
-
-    void fetchPalSuggestions().catch(() => {
-      // Keep header search resilient if suggestions fail to load.
-    })
-  }, [showSearch, profileIncomplete, palSuggestions.length, fetchPalSuggestions])
 
   useEffect(() => {
     if (!isMenuOpen) return

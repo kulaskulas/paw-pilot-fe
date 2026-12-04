@@ -56,7 +56,7 @@ export function PalProfilePage() {
     (state) => state.postsByPetId[numericPalId] ?? EMPTY_POSTS,
   )
   const addPal = usePetStore((state) => state.addPal)
-  const fetchMyPals = usePetStore((state) => state.fetchMyPals)
+  const setPalStatus = usePetStore((state) => state.setPalStatus)
   const ensureWelcomePost = usePetStore((state) => state.ensureWelcomePost)
   const togglePostLike = usePetStore((state) => state.togglePostLike)
 
@@ -73,13 +73,14 @@ export function PalProfilePage() {
 
     let isMounted = true
 
-    Promise.all([
-      petProfileService.getPalProfile(numericPalId),
-      fetchMyPals().catch(() => undefined),
-    ])
-      .then(([fetchedPal]) => {
+    petProfileService
+      .getPalProfile(numericPalId)
+      .then((fetchedPal) => {
         if (!isMounted) return
         setPal(fetchedPal)
+        if (fetchedPal.pal_status) {
+          setPalStatus(fetchedPal.id, fetchedPal.pal_status)
+        }
         ensureWelcomePost(fetchedPal, true)
       })
       .catch((error: unknown) => {
@@ -105,7 +106,7 @@ export function PalProfilePage() {
     numericPalId,
     isValidPalId,
     profileIncomplete,
-    fetchMyPals,
+    setPalStatus,
     ensureWelcomePost,
   ])
 
@@ -158,7 +159,7 @@ export function PalProfilePage() {
               handle={handle}
               ageLabel={ageLabel}
               postsCount={posts.length}
-              palsCount={palStatus === 'connected' ? 1 : 0}
+              palsCount={pal.accepted_pals_count ?? 0}
               pawsCount={totalPawsCount}
               actionSlot={
                 isOwnPet ? (

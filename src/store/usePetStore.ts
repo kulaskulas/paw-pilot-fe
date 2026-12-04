@@ -42,6 +42,7 @@ interface PetState {
   fetchPets: () => Promise<PetProfile[]>
   selectPet: (petId: number) => Promise<void>
   setActivePet: (pet: PetProfile | null) => void
+  setPalStatus: (palId: number, status: PalStatus) => void
   fetchMyPals: () => Promise<void>
   fetchPalSuggestions: () => Promise<SearchablePal[]>
   addPal: (palId: number) => Promise<void>
@@ -100,14 +101,26 @@ export const usePetStore = create<PetState>((set, get) => ({
       return {
         pets: updatedPets,
         activePet: activePet ? { ...activePet, is_selected: true } : null,
+        palSuggestions: [],
         palStatusById: {},
         incomingRequests: [],
       }
     })
+
+    await get().fetchPalSuggestions()
   },
 
   setActivePet(pet) {
     set({ activePet: pet })
+  },
+
+  setPalStatus(palId: number, status: PalStatus) {
+    set((state) => ({
+      palStatusById: {
+        ...state.palStatusById,
+        [palId]: status,
+      },
+    }))
   },
 
   async fetchMyPals() {
@@ -151,12 +164,7 @@ export const usePetStore = create<PetState>((set, get) => ({
   async fetchPalSuggestions() {
     set({ isLoadingPals: true })
     try {
-      const [fetchedPals] = await Promise.all([
-        petProfileService.getPalSuggestions(),
-        get()
-          .fetchMyPals()
-          .catch(() => undefined),
-      ])
+      const fetchedPals = await petProfileService.getPalSuggestions()
       const { palStatusById } = get()
 
       const mapped: SearchablePal[] = fetchedPals.map((pal, index) => ({
@@ -228,9 +236,6 @@ export const usePetStore = create<PetState>((set, get) => ({
       }, 450)
     } catch (error: unknown) {
       if (axios.isAxiosError(error) && error.response?.status === 409) {
-        await get()
-          .fetchMyPals()
-          .catch(() => undefined)
         return
       }
       throw error
@@ -244,8 +249,8 @@ export const usePetStore = create<PetState>((set, get) => ({
   },
 
   async confirmPal(palId: number) {
-    const { palStatusById, pendingPalIds } = get()
-    if (palStatusById[palId] !== 'incoming' || pendingPalIds[palId]) {
+    const { pendingPalIds } = get()
+    if (pendingPalIds[palId]) {
       return
     }
 
@@ -258,6 +263,13 @@ export const usePetStore = create<PetState>((set, get) => ({
       const nextStatus = mapBackendStatus(response.pal.status, false)
 
       set((state) => ({
+        activePet: state.activePet
+          ? {
+              ...state.activePet,
+              accepted_pals_count:
+                (state.activePet.accepted_pals_count ?? 0) + 1,
+            }
+          : null,
         palStatusById: {
           ...state.palStatusById,
           [palId]: nextStatus,

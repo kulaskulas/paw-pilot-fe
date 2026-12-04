@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { UserPlus } from 'lucide-react'
 import type { PetProfile } from '../../types/pet'
 import { Avatar, Badge, Card } from '../ui'
+import { Link } from 'react-router'
 
 interface PetHeroCardProps {
   pet: PetProfile
@@ -10,6 +11,7 @@ interface PetHeroCardProps {
   postsCount: number
   palsCount: number
   pawsCount: number
+  isOwnPet?: boolean
   showAddPalAction?: boolean
   actionSlot?: ReactNode
 }
@@ -21,6 +23,7 @@ export function PetHeroCard({
   postsCount,
   palsCount,
   pawsCount,
+  isOwnPet = false,
   showAddPalAction = false,
   actionSlot,
 }: PetHeroCardProps) {
@@ -43,13 +46,29 @@ export function PetHeroCard({
           </div>
 
           <div className="flex flex-wrap items-center gap-6 text-center">
-            <div>
+            <div className="cursor-pointer">
               <p className="text-lg font-bold text-slate-900">{postsCount}</p>
               <p className="text-xs text-slate-500">Posts</p>
             </div>
             <div>
-              <p className="text-lg font-bold text-slate-900">{palsCount}</p>
-              <p className="text-xs text-slate-500">Pals</p>
+              {isOwnPet ? (
+                <Link
+                  to="/pals/lists"
+                  className="block rounded-lg px-2 py-1 transition hover:bg-emerald-50"
+                >
+                  <p className="text-lg font-bold text-slate-900">
+                    {palsCount}
+                  </p>
+                  <p className="text-xs text-slate-500">Pals</p>
+                </Link>
+              ) : (
+                <div>
+                  <p className="text-lg font-bold text-slate-900">
+                    {palsCount}
+                  </p>
+                  <p className="text-xs text-slate-500">Pals</p>
+                </div>
+              )}
             </div>
             <div>
               <p className="text-lg font-bold text-slate-900">{pawsCount}</p>
