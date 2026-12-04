@@ -52,12 +52,13 @@ export function PalProfilePage() {
   const isAddingPal = usePetStore((state) =>
     Boolean(state.pendingPalIds[numericPalId]),
   )
+  const isLoadingPosts = usePetStore((state) => state.isLoadingPosts)
   const posts = usePetStore(
     (state) => state.postsByPetId[numericPalId] ?? EMPTY_POSTS,
   )
   const addPal = usePetStore((state) => state.addPal)
   const setPalStatus = usePetStore((state) => state.setPalStatus)
-  const ensureWelcomePost = usePetStore((state) => state.ensureWelcomePost)
+  const fetchPosts = usePetStore((state) => state.fetchPosts)
   const togglePostLike = usePetStore((state) => state.togglePostLike)
 
   const [pal, setPal] = useState<PetProfile | null>(null)
@@ -75,13 +76,13 @@ export function PalProfilePage() {
 
     petProfileService
       .getPalProfile(numericPalId)
-      .then((fetchedPal) => {
+      .then(async (fetchedPal) => {
         if (!isMounted) return
         setPal(fetchedPal)
         if (fetchedPal.pal_status) {
           setPalStatus(fetchedPal.id, fetchedPal.pal_status)
         }
-        ensureWelcomePost(fetchedPal, true)
+        await fetchPosts(fetchedPal.id).catch(() => undefined)
       })
       .catch((error: unknown) => {
         if (!isMounted) return
@@ -102,13 +103,7 @@ export function PalProfilePage() {
     return () => {
       isMounted = false
     }
-  }, [
-    numericPalId,
-    isValidPalId,
-    profileIncomplete,
-    setPalStatus,
-    ensureWelcomePost,
-  ])
+  }, [numericPalId, isValidPalId, profileIncomplete, setPalStatus, fetchPosts])
 
   if (profileIncomplete) {
     return <Navigate to="/create-profile" replace />
@@ -188,16 +183,29 @@ export function PalProfilePage() {
               </aside>
 
               <div className="space-y-4 lg:col-span-2">
-                {posts.map((post) => (
-                  <FeedPostCard
-                    key={post.id}
-                    post={post}
-                    petName={pal.name}
-                    petSpecies={pal.species}
-                    handle={handle}
-                    onToggleLike={(postId) => togglePostLike(pal.id, postId)}
-                  />
-                ))}
+                {isLoadingPosts && posts.length === 0 ? (
+                  <div className="h-36 animate-pulse rounded-2xl border border-slate-200 bg-white" />
+                ) : posts.length === 0 ? (
+                  <Card className="py-10 text-center">
+                    <p className="text-sm font-medium text-slate-500">
+                      No posts yet
+                    </p>
+                    <p className="mt-1 text-xs text-slate-400">
+                      {pal.name} hasn&apos;t shared any posts yet.
+                    </p>
+                  </Card>
+                ) : (
+                  posts.map((post) => (
+                    <FeedPostCard
+                      key={post.id}
+                      post={post}
+                      petName={pal.name}
+                      petSpecies={pal.species}
+                      handle={handle}
+                      onToggleLike={(postId) => togglePostLike(pal.id, postId)}
+                    />
+                  ))
+                )}
               </div>
             </div>
           </div>

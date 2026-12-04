@@ -50,6 +50,7 @@ export function PetDashboardPage() {
   const pendingPalIds = usePetStore((state) => state.pendingPalIds)
   const dismissingPalIds = usePetStore((state) => state.dismissingPalIds)
   const isLoadingPals = usePetStore((state) => state.isLoadingPals)
+  const isLoadingPosts = usePetStore((state) => state.isLoadingPosts)
   const posts = usePetStore(
     (state) => state.postsByPetId[numericPetId] ?? EMPTY_POSTS,
   )
@@ -57,8 +58,8 @@ export function PetDashboardPage() {
   const setActivePet = usePetStore((state) => state.setActivePet)
   const fetchPalSuggestions = usePetStore((state) => state.fetchPalSuggestions)
   const addPal = usePetStore((state) => state.addPal)
-  const ensureWelcomePost = usePetStore((state) => state.ensureWelcomePost)
-  const addPost = usePetStore((state) => state.addPost)
+  const fetchPosts = usePetStore((state) => state.fetchPosts)
+  const createPost = usePetStore((state) => state.createPost)
   const togglePostLike = usePetStore((state) => state.togglePostLike)
 
   const [pet, setPet] = useState<PetProfile | null>(null)
@@ -92,7 +93,7 @@ export function PetDashboardPage() {
         const selectedPet = { ...fetchedPet, is_selected: true }
         setActivePet(selectedPet)
         setPet(selectedPet)
-        ensureWelcomePost(selectedPet, false)
+        await fetchPosts(selectedPet.id).catch(() => undefined)
       })
       .catch((error: unknown) => {
         if (!isMounted) return
@@ -120,7 +121,7 @@ export function PetDashboardPage() {
     selectPet,
     setActivePet,
     fetchPalSuggestions,
-    ensureWelcomePost,
+    fetchPosts,
   ])
 
   if (profileIncomplete) {
@@ -193,20 +194,37 @@ export function PetDashboardPage() {
               <div className="space-y-5 lg:col-span-2">
                 <PostComposerCard
                   petName={pet.name}
-                  onPublish={(content, mood) => addPost(pet.id, content, mood)}
+                  onPublish={async (payload) => {
+                    await createPost(pet.id, payload)
+                  }}
                 />
 
                 <div className="space-y-4">
-                  {posts.map((post) => (
-                    <FeedPostCard
-                      key={post.id}
-                      post={post}
-                      petName={pet.name}
-                      petSpecies={pet.species}
-                      handle={handle}
-                      onToggleLike={(postId) => togglePostLike(pet.id, postId)}
-                    />
-                  ))}
+                  {isLoadingPosts && posts.length === 0 ? (
+                    <div className="h-36 animate-pulse rounded-2xl border border-slate-200 bg-white" />
+                  ) : posts.length === 0 ? (
+                    <Card className="py-10 text-center">
+                      <p className="text-sm font-medium text-slate-500">
+                        No posts yet
+                      </p>
+                      <p className="mt-1 text-xs text-slate-400">
+                        Share {pet.name}&apos;s first update or photo above!
+                      </p>
+                    </Card>
+                  ) : (
+                    posts.map((post) => (
+                      <FeedPostCard
+                        key={post.id}
+                        post={post}
+                        petName={pet.name}
+                        petSpecies={pet.species}
+                        handle={handle}
+                        onToggleLike={(postId) =>
+                          togglePostLike(pet.id, postId)
+                        }
+                      />
+                    ))
+                  )}
                 </div>
               </div>
             </div>

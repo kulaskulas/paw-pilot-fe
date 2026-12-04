@@ -51,14 +51,61 @@ export interface SearchablePal {
   status: PalStatus
 }
 
+export type PostVisibility = 'public' | 'pals' | 'private'
+
+export interface PostMedia {
+  id: string
+  url: string
+  type: 'image' | 'video'
+  name: string
+}
+
+export interface BackendPostMedia {
+  id: number
+  post_id: number
+  file_path: string
+  media_type: 'image' | 'video'
+  sort_order: number
+  url: string
+}
+
+export interface PostAuthorPet {
+  id: number
+  name: string
+  species: string
+  breed: string | null
+}
+
+export interface BackendPetPost {
+  id: number
+  pet_profile_id: number
+  content: string | null
+  tag: string | null
+  visibility: PostVisibility
+  created_at: string
+  updated_at?: string
+  media?: BackendPostMedia[]
+  pet_profile?: PostAuthorPet
+}
+
+export interface CreatePetPostPayload {
+  content: string
+  tag: string
+  visibility: PostVisibility
+  files: File[]
+}
+
 export interface FeedPost {
   id: string
   content: string
   mood: string
+  visibility?: PostVisibility
   createdAt: string
   likes: number
   liked: boolean
   comments: number
+  media?: PostMedia[]
+  author?: PostAuthorPet
 }
 export interface PalListItem {
   id: number

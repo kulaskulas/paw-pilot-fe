@@ -1,9 +1,12 @@
 import axios from 'axios'
 import { create } from 'zustand'
 import { palService } from '../services/palService'
+import { petPostService } from '../services/petPostService'
 import { petProfileService } from '../services/petProfileService'
 import type {
   BackendPalStatus,
+  BackendPetPost,
+  CreatePetPostPayload,
   FeedPost,
   PalStatus,
   PetProfile,
@@ -28,6 +31,43 @@ function mapBackendStatus(
   return 'none'
 }
 
+function formatPostDate(isoDate?: string): string {
+  if (!isoDate) return 'Just now'
+  const date = new Date(isoDate)
+  if (Number.isNaN(date.getTime())) return 'Just now'
+
+  const diffSeconds = Math.floor((Date.now() - date.getTime()) / 1000)
+  if (diffSeconds < 60) return 'Just now'
+  if (diffSeconds < 3600) return `${Math.floor(diffSeconds / 60)}m ago`
+  if (diffSeconds < 86400) return `${Math.floor(diffSeconds / 3600)}h ago`
+
+  return date.toLocaleDateString(undefined, {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  })
+}
+
+function mapBackendPost(post: BackendPetPost): FeedPost {
+  return {
+    id: String(post.id),
+    content: post.content ?? '',
+    mood: post.tag || 'Update',
+    visibility: post.visibility,
+    createdAt: formatPostDate(post.created_at),
+    likes: 0,
+    liked: false,
+    comments: 0,
+    media: post.media?.map((item) => ({
+      id: String(item.id),
+      url: item.url,
+      type: item.media_type,
+      name: item.file_path.split('/').pop() || 'media',
+    })),
+    author: post.pet_profile,
+  }
+}
+
 interface PetState {
   pets: PetProfile[]
   activePet: PetProfile | null
@@ -39,6 +79,7 @@ interface PetState {
   postsByPetId: Record<number, FeedPost[]>
   isLoadingPets: boolean
   isLoadingPals: boolean
+  isLoadingPosts: boolean
   fetchPets: () => Promise<PetProfile[]>
   selectPet: (petId: number) => Promise<void>
   setActivePet: (pet: PetProfile | null) => void
@@ -47,8 +88,11 @@ interface PetState {
   fetchPalSuggestions: () => Promise<SearchablePal[]>
   addPal: (palId: number) => Promise<void>
   confirmPal: (palId: number) => Promise<void>
-  ensureWelcomePost: (pet: PetProfile, isPal?: boolean) => void
-  addPost: (petId: number, content: string, mood: string) => void
+  fetchPosts: (petId: number) => Promise<FeedPost[]>
+  createPost: (
+    petId: number,
+    payload: CreatePetPostPayload,
+  ) => Promise<FeedPost>
   togglePostLike: (petId: number, postId: string) => void
   reset: () => void
 }
@@ -64,6 +108,7 @@ const initialState = {
   postsByPetId: {} as Record<number, FeedPost[]>,
   isLoadingPets: false,
   isLoadingPals: false,
+  isLoadingPosts: false,
 }
 
 export const usePetStore = create<PetState>((set, get) => ({
@@ -288,58 +333,37 @@ export const usePetStore = create<PetState>((set, get) => ({
     }
   },
 
-  ensureWelcomePost(pet: PetProfile, isPal = false) {
-    set((state) => {
-      if (state.postsByPetId[pet.id]?.length) {
-        return state
-      }
-
-      const introPost: FeedPost = isPal
-        ? {
-            id: `pal-intro-${pet.id}`,
-            content: `Hi there! I'm ${pet.name}, a ${pet.gender.toLowerCase()} ${pet.breed ? `${pet.breed} ` : ''}${pet.species.toLowerCase()}. Let's be pals on PawPilot!`,
-            mood: 'Playtime',
-            createdAt: 'Recently joined',
-            likes: 3,
-            liked: false,
-            comments: 0,
-          }
-        : {
-            id: `welcome-${pet.id}`,
-            content: `Hello PawPilot! I'm ${pet.name}, a ${pet.gender.toLowerCase()} ${pet.breed ? `${pet.breed} ` : ''}${pet.species.toLowerCase()}. Excited to share my daily adventures here!`,
-            mood: 'Playtime',
-            createdAt: 'Just now',
-            likes: 1,
-            liked: false,
-            comments: 0,
-          }
-
-      return {
+  async fetchPosts(petId: number) {
+    set({ isLoadingPosts: true })
+    try {
+      const backendPosts = await petPostService.getPosts(petId)
+      const mapped = backendPosts.map(mapBackendPost)
+      set((state) => ({
         postsByPetId: {
           ...state.postsByPetId,
-          [pet.id]: [introPost],
+          [petId]: mapped,
         },
-      }
-    })
+        isLoadingPosts: false,
+      }))
+      return mapped
+    } catch (error) {
+      set({ isLoadingPosts: false })
+      throw error
+    }
   },
 
-  addPost(petId: number, content: string, mood: string) {
-    const newPost: FeedPost = {
-      id: `${Date.now()}`,
-      content,
-      mood,
-      createdAt: 'Just now',
-      likes: 0,
-      liked: false,
-      comments: 0,
-    }
+  async createPost(petId: number, payload: CreatePetPostPayload) {
+    const response = await petPostService.createPost(payload)
+    const created = mapBackendPost(response.pet_post)
 
     set((state) => ({
       postsByPetId: {
         ...state.postsByPetId,
-        [petId]: [newPost, ...(state.postsByPetId[petId] ?? [])],
+        [petId]: [created, ...(state.postsByPetId[petId] ?? [])],
       },
     }))
+
+    return created
   },
 
   togglePostLike(petId: number, postId: string) {
