@@ -46,6 +46,9 @@ export function PetDashboardPage() {
   const isValidPetId = Number.isInteger(numericPetId) && numericPetId > 0
 
   const palSuggestions = usePetStore((state) => state.palSuggestions)
+  const palStatusById = usePetStore((state) => state.palStatusById)
+  const pendingPalIds = usePetStore((state) => state.pendingPalIds)
+  const dismissingPalIds = usePetStore((state) => state.dismissingPalIds)
   const isLoadingPals = usePetStore((state) => state.isLoadingPals)
   const posts = usePetStore(
     (state) => state.postsByPetId[numericPetId] ?? EMPTY_POSTS,
@@ -53,7 +56,7 @@ export function PetDashboardPage() {
   const selectPet = usePetStore((state) => state.selectPet)
   const setActivePet = usePetStore((state) => state.setActivePet)
   const fetchPalSuggestions = usePetStore((state) => state.fetchPalSuggestions)
-  const togglePalStatus = usePetStore((state) => state.togglePalStatus)
+  const addPal = usePetStore((state) => state.addPal)
   const ensureWelcomePost = usePetStore((state) => state.ensureWelcomePost)
   const addPost = usePetStore((state) => state.addPost)
   const togglePostLike = usePetStore((state) => state.togglePostLike)
@@ -122,8 +125,8 @@ export function PetDashboardPage() {
     return <Navigate to="/create-profile" replace />
   }
 
-  const connectedPalsCount = palSuggestions.filter(
-    (pal) => pal.status === 'connected',
+  const connectedPalsCount = Object.values(palStatusById).filter(
+    (status) => status === 'connected',
   ).length
   const totalPawsCount = posts.reduce((sum, post) => sum + post.likes, 0)
 
@@ -175,7 +178,9 @@ export function PetDashboardPage() {
                   pals={palSuggestions}
                   connectedCount={connectedPalsCount}
                   isLoading={isLoadingPals}
-                  onTogglePal={togglePalStatus}
+                  pendingPalIds={pendingPalIds}
+                  dismissingPalIds={dismissingPalIds}
+                  onAddPal={(palId) => void addPal(palId)}
                 />
               </aside>
 

@@ -25,7 +25,20 @@ export interface CreatePetProfilePayload {
   date_of_birth?: string
 }
 
-export type PalStatus = 'none' | 'requested' | 'connected'
+export type PalStatus = 'none' | 'requested' | 'incoming' | 'connected'
+
+export type BackendPalStatus = 'pending' | 'accepted' | 'rejected'
+
+export interface PalRecord {
+  id: number
+  pet_profile_id: number
+  pal_pet_profile_id: number
+  status: BackendPalStatus
+  pet_profile?: PetProfile
+  pal_pet_profile?: PetProfile
+  created_at?: string
+  updated_at?: string
+}
 
 export interface SearchablePal {
   id: number

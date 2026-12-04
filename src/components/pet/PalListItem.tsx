@@ -1,23 +1,33 @@
 import { Link } from 'react-router'
 import type { SearchablePal } from '../../types/pet'
-import { AddPalButton } from './AddPalButton'
 import { Avatar } from '../ui'
+import { AddPalButton } from './AddPalButton'
 
 interface PalListItemProps {
   pal: SearchablePal
-  onTogglePal: (palId: number) => void
+  onAddPal: (palId: number) => void
   onSelectPalLink?: () => void
+  isLoading?: boolean
+  isDismissing?: boolean
   avatarSize?: 'sm' | 'md'
 }
 
 export function PalListItem({
   pal,
-  onTogglePal,
+  onAddPal,
   onSelectPalLink,
+  isLoading = false,
+  isDismissing = false,
   avatarSize = 'sm',
 }: PalListItemProps) {
   return (
-    <li className="flex items-center justify-between gap-2.5">
+    <li
+      className={`flex items-center justify-between gap-2.5 overflow-hidden transition-all duration-300 ease-out ${
+        isDismissing
+          ? 'pointer-events-none max-h-0 translate-x-4 opacity-0'
+          : 'max-h-20 translate-x-0 opacity-100'
+      }`}
+    >
       <Link
         to={`/pals/${pal.id}`}
         onClick={onSelectPalLink}
@@ -41,7 +51,8 @@ export function PalListItem({
       <AddPalButton
         size="sm"
         status={pal.status}
-        onClick={() => onTogglePal(pal.id)}
+        isLoading={isLoading}
+        onClick={() => onAddPal(pal.id)}
       />
     </li>
   )

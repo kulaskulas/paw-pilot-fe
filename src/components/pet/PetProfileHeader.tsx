@@ -14,6 +14,7 @@ import { usePetStore } from '../../store'
 import type { SearchablePal } from '../../types/pet'
 import { Avatar, SearchInput } from '../ui'
 import { PalListItem } from './PalListItem'
+import { PalNotificationsMenu } from './PalNotificationsMenu'
 
 export type { SearchablePal }
 
@@ -31,8 +32,10 @@ export function PetProfileHeader({
 }: PetProfileHeaderProps) {
   const { user, profileIncomplete, logout } = useAuth()
   const palSuggestions = usePetStore((state) => state.palSuggestions)
+  const pendingPalIds = usePetStore((state) => state.pendingPalIds)
+  const dismissingPalIds = usePetStore((state) => state.dismissingPalIds)
   const fetchPalSuggestions = usePetStore((state) => state.fetchPalSuggestions)
-  const togglePalStatus = usePetStore((state) => state.togglePalStatus)
+  const addPal = usePetStore((state) => state.addPal)
 
   const navigate = useNavigate()
   const menuRef = useRef<HTMLDivElement>(null)
@@ -97,20 +100,20 @@ export function PetProfileHeader({
 
   return (
     <header className="sticky top-0 z-20 border-b border-emerald-200/80 bg-white/90 backdrop-blur-md">
-      <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-3">
+      <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-3 gap-y-2.5 px-4 py-3 md:flex-nowrap md:gap-4">
         {/* Left: Compact Brand */}
-        <Link to="/pets" className="flex shrink-0 items-center gap-2.5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-xs">
+        <Link to="/pets" className="flex min-w-0 items-center gap-2.5">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-xs">
             <PawPrint className="h-5 w-5" />
           </div>
-          <span className="text-base font-bold text-slate-900 sm:text-lg">
+          <span className="truncate text-base font-bold text-slate-900 sm:text-lg">
             {title}
           </span>
         </Link>
 
         {/* Center: Compact Pet/Pal Search */}
         {showSearch && (
-          <div className="relative flex-1 max-w-sm">
+          <div className="relative order-3 w-full md:order-2 md:w-auto md:max-w-sm md:flex-1">
             <SearchInput
               value={searchQuery}
               onChange={setSearchQuery}
@@ -130,7 +133,9 @@ export function PetProfileHeader({
                       <PalListItem
                         key={pal.id}
                         pal={pal}
-                        onTogglePal={togglePalStatus}
+                        isLoading={Boolean(pendingPalIds[pal.id])}
+                        isDismissing={Boolean(dismissingPalIds[pal.id])}
+                        onAddPal={(palId) => void addPal(palId)}
                         onSelectPalLink={() => setSearchQuery('')}
                         avatarSize="sm"
                       />
@@ -142,8 +147,10 @@ export function PetProfileHeader({
           </div>
         )}
 
-        {/* Right: Primary Action + Account Dropdown */}
-        <div className="flex shrink-0 items-center gap-2">
+        {/* Right: Notifications, Primary Action & Account Dropdown */}
+        <div className="order-2 flex shrink-0 items-center gap-2 md:order-3">
+          <PalNotificationsMenu />
+
           <Link
             to="/pet-profile/create"
             className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-2 text-sm font-medium text-white transition hover:bg-emerald-700"
@@ -175,7 +182,7 @@ export function PetProfileHeader({
             {isMenuOpen && (
               <div
                 role="menu"
-                className="absolute right-0 z-30 mt-2 w-56 overflow-hidden rounded-xl border border-slate-200 bg-white py-1.5 shadow-lg"
+                className="absolute right-0 z-30 mt-2 w-56 max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-slate-200 bg-white py-1.5 shadow-lg"
               >
                 {user && (
                   <div className="border-b border-slate-100 px-3.5 py-2.5">

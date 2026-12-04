@@ -1,6 +1,9 @@
+import axios from 'axios'
 import { create } from 'zustand'
+import { palService } from '../services/palService'
 import { petProfileService } from '../services/petProfileService'
 import type {
+  BackendPalStatus,
   FeedPost,
   PalStatus,
   PetProfile,
@@ -16,19 +19,33 @@ const PAL_AVATAR_COLORS = [
   'bg-teal-500',
 ]
 
+function mapBackendStatus(
+  status: BackendPalStatus,
+  isIncoming = false,
+): PalStatus {
+  if (status === 'accepted') return 'connected'
+  if (status === 'pending') return isIncoming ? 'incoming' : 'requested'
+  return 'none'
+}
+
 interface PetState {
   pets: PetProfile[]
   activePet: PetProfile | null
   palSuggestions: SearchablePal[]
+  incomingRequests: SearchablePal[]
   palStatusById: Record<number, PalStatus>
+  pendingPalIds: Record<number, boolean>
+  dismissingPalIds: Record<number, boolean>
   postsByPetId: Record<number, FeedPost[]>
   isLoadingPets: boolean
   isLoadingPals: boolean
   fetchPets: () => Promise<PetProfile[]>
   selectPet: (petId: number) => Promise<void>
   setActivePet: (pet: PetProfile | null) => void
+  fetchMyPals: () => Promise<void>
   fetchPalSuggestions: () => Promise<SearchablePal[]>
-  togglePalStatus: (palId: number) => void
+  addPal: (palId: number) => Promise<void>
+  confirmPal: (palId: number) => Promise<void>
   ensureWelcomePost: (pet: PetProfile, isPal?: boolean) => void
   addPost: (petId: number, content: string, mood: string) => void
   togglePostLike: (petId: number, postId: string) => void
@@ -39,7 +56,10 @@ const initialState = {
   pets: [] as PetProfile[],
   activePet: null as PetProfile | null,
   palSuggestions: [] as SearchablePal[],
+  incomingRequests: [] as SearchablePal[],
   palStatusById: {} as Record<number, PalStatus>,
+  pendingPalIds: {} as Record<number, boolean>,
+  dismissingPalIds: {} as Record<number, boolean>,
   postsByPetId: {} as Record<number, FeedPost[]>,
   isLoadingPets: false,
   isLoadingPals: false,
@@ -80,6 +100,8 @@ export const usePetStore = create<PetState>((set, get) => ({
       return {
         pets: updatedPets,
         activePet: activePet ? { ...activePet, is_selected: true } : null,
+        palStatusById: {},
+        incomingRequests: [],
       }
     })
   },
@@ -88,10 +110,53 @@ export const usePetStore = create<PetState>((set, get) => ({
     set({ activePet: pet })
   },
 
+  async fetchMyPals() {
+    const { selected_pet_id, pals } = await palService.getMyPals()
+    const myPetId = selected_pet_id ?? get().activePet?.id ?? null
+    const nextStatusById: Record<number, PalStatus> = {}
+    const nextIncomingRequests: SearchablePal[] = []
+
+    for (const [index, record] of pals.entries()) {
+      const isIncoming =
+        myPetId !== null && record.pal_pet_profile_id === myPetId
+      const otherPetId = isIncoming
+        ? record.pet_profile_id
+        : record.pal_pet_profile_id
+
+      const mappedStatus = mapBackendStatus(record.status, isIncoming)
+      nextStatusById[otherPetId] = mappedStatus
+
+      if (mappedStatus === 'incoming' && record.pet_profile) {
+        nextIncomingRequests.push({
+          id: record.pet_profile.id,
+          name: record.pet_profile.name,
+          species: record.pet_profile.species,
+          breed: record.pet_profile.breed,
+          avatarColor: PAL_AVATAR_COLORS[index % PAL_AVATAR_COLORS.length],
+          status: 'incoming',
+        })
+      }
+    }
+
+    set((state) => ({
+      palStatusById: nextStatusById,
+      incomingRequests: nextIncomingRequests,
+      palSuggestions: state.palSuggestions.map((pal) => ({
+        ...pal,
+        status: nextStatusById[pal.id] ?? 'none',
+      })),
+    }))
+  },
+
   async fetchPalSuggestions() {
     set({ isLoadingPals: true })
     try {
-      const fetchedPals = await petProfileService.getPalSuggestions()
+      const [fetchedPals] = await Promise.all([
+        petProfileService.getPalSuggestions(),
+        get()
+          .fetchMyPals()
+          .catch(() => undefined),
+      ])
       const { palStatusById } = get()
 
       const mapped: SearchablePal[] = fetchedPals.map((pal, index) => ({
@@ -111,17 +176,28 @@ export const usePetStore = create<PetState>((set, get) => ({
     }
   },
 
-  togglePalStatus(palId: number) {
-    set((state) => {
-      const currentStatus = state.palStatusById[palId] ?? 'none'
-      const nextStatus: PalStatus =
-        currentStatus === 'none'
-          ? 'requested'
-          : currentStatus === 'requested'
-            ? 'connected'
-            : 'none'
+  async addPal(palId: number) {
+    const { palStatusById, pendingPalIds } = get()
+    const currentStatus = palStatusById[palId] ?? 'none'
 
-      return {
+    if (currentStatus === 'incoming') {
+      await get().confirmPal(palId)
+      return
+    }
+
+    if (currentStatus !== 'none' || pendingPalIds[palId]) {
+      return
+    }
+
+    set((state) => ({
+      pendingPalIds: { ...state.pendingPalIds, [palId]: true },
+    }))
+
+    try {
+      const response = await palService.addPal(palId)
+      const nextStatus = mapBackendStatus(response.pal.status, false)
+
+      set((state) => ({
         palStatusById: {
           ...state.palStatusById,
           [palId]: nextStatus,
@@ -129,8 +205,75 @@ export const usePetStore = create<PetState>((set, get) => ({
         palSuggestions: state.palSuggestions.map((pal) =>
           pal.id === palId ? { ...pal, status: nextStatus } : pal,
         ),
+      }))
+
+      // Brief "Requested" confirmation, then animate out before removing
+      window.setTimeout(() => {
+        set((state) => ({
+          dismissingPalIds: { ...state.dismissingPalIds, [palId]: true },
+        }))
+
+        window.setTimeout(() => {
+          set((state) => {
+            const nextDismissing = { ...state.dismissingPalIds }
+            delete nextDismissing[palId]
+            return {
+              dismissingPalIds: nextDismissing,
+              palSuggestions: state.palSuggestions.filter(
+                (pal) => pal.id !== palId,
+              ),
+            }
+          })
+        }, 300)
+      }, 450)
+    } catch (error: unknown) {
+      if (axios.isAxiosError(error) && error.response?.status === 409) {
+        await get()
+          .fetchMyPals()
+          .catch(() => undefined)
+        return
       }
-    })
+      throw error
+    } finally {
+      set((state) => {
+        const nextPending = { ...state.pendingPalIds }
+        delete nextPending[palId]
+        return { pendingPalIds: nextPending }
+      })
+    }
+  },
+
+  async confirmPal(palId: number) {
+    const { palStatusById, pendingPalIds } = get()
+    if (palStatusById[palId] !== 'incoming' || pendingPalIds[palId]) {
+      return
+    }
+
+    set((state) => ({
+      pendingPalIds: { ...state.pendingPalIds, [palId]: true },
+    }))
+
+    try {
+      const response = await palService.confirmPal(palId)
+      const nextStatus = mapBackendStatus(response.pal.status, false)
+
+      set((state) => ({
+        palStatusById: {
+          ...state.palStatusById,
+          [palId]: nextStatus,
+        },
+        incomingRequests: state.incomingRequests.filter(
+          (request) => request.id !== palId,
+        ),
+        palSuggestions: state.palSuggestions.filter((pal) => pal.id !== palId),
+      }))
+    } finally {
+      set((state) => {
+        const nextPending = { ...state.pendingPalIds }
+        delete nextPending[palId]
+        return { pendingPalIds: nextPending }
+      })
+    }
   },
 
   ensureWelcomePost(pet: PetProfile, isPal = false) {
@@ -208,4 +351,3 @@ export const usePetStore = create<PetState>((set, get) => ({
     set(initialState)
   },
 }))
-

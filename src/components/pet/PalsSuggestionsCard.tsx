@@ -8,7 +8,9 @@ interface PalsSuggestionsCardProps {
   pals: SearchablePal[]
   connectedCount: number
   isLoading?: boolean
-  onTogglePal: (palId: number) => void
+  pendingPalIds?: Record<number, boolean>
+  dismissingPalIds?: Record<number, boolean>
+  onAddPal: (palId: number) => void
 }
 
 export function PalsSuggestionsCard({
@@ -17,7 +19,9 @@ export function PalsSuggestionsCard({
   pals,
   connectedCount,
   isLoading = false,
-  onTogglePal,
+  pendingPalIds = {},
+  dismissingPalIds = {},
+  onAddPal,
 }: PalsSuggestionsCardProps) {
   return (
     <Card id="find-pals" tone="amber">
@@ -47,12 +51,14 @@ export function PalsSuggestionsCard({
           No {petSpecies.toLowerCase()} pals found yet.
         </p>
       ) : (
-        <ul className="mt-4 space-y-3">
+        <ul className="mt-4 space-y-3 overflow-x-hidden">
           {pals.map((pal) => (
             <PalListItem
               key={pal.id}
               pal={pal}
-              onTogglePal={onTogglePal}
+              isLoading={Boolean(pendingPalIds[pal.id])}
+              isDismissing={Boolean(dismissingPalIds[pal.id])}
+              onAddPal={onAddPal}
               avatarSize="sm"
             />
           ))}

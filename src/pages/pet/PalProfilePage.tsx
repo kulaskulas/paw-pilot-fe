@@ -49,10 +49,14 @@ export function PalProfilePage() {
   const palStatus = usePetStore(
     (state) => state.palStatusById[numericPalId] ?? 'none',
   )
+  const isAddingPal = usePetStore((state) =>
+    Boolean(state.pendingPalIds[numericPalId]),
+  )
   const posts = usePetStore(
     (state) => state.postsByPetId[numericPalId] ?? EMPTY_POSTS,
   )
-  const togglePalStatus = usePetStore((state) => state.togglePalStatus)
+  const addPal = usePetStore((state) => state.addPal)
+  const fetchMyPals = usePetStore((state) => state.fetchMyPals)
   const ensureWelcomePost = usePetStore((state) => state.ensureWelcomePost)
   const togglePostLike = usePetStore((state) => state.togglePostLike)
 
@@ -69,9 +73,11 @@ export function PalProfilePage() {
 
     let isMounted = true
 
-    petProfileService
-      .getPalProfile(numericPalId)
-      .then((fetchedPal) => {
+    Promise.all([
+      petProfileService.getPalProfile(numericPalId),
+      fetchMyPals().catch(() => undefined),
+    ])
+      .then(([fetchedPal]) => {
         if (!isMounted) return
         setPal(fetchedPal)
         ensureWelcomePost(fetchedPal, true)
@@ -95,7 +101,13 @@ export function PalProfilePage() {
     return () => {
       isMounted = false
     }
-  }, [numericPalId, isValidPalId, profileIncomplete, ensureWelcomePost])
+  }, [
+    numericPalId,
+    isValidPalId,
+    profileIncomplete,
+    fetchMyPals,
+    ensureWelcomePost,
+  ])
 
   if (profileIncomplete) {
     return <Navigate to="/create-profile" replace />
@@ -159,7 +171,8 @@ export function PalProfilePage() {
                 ) : (
                   <AddPalButton
                     status={palStatus}
-                    onClick={() => togglePalStatus(pal.id)}
+                    isLoading={isAddingPal}
+                    onClick={() => void addPal(pal.id)}
                   />
                 )
               }
