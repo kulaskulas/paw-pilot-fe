@@ -110,10 +110,36 @@ const THEME_MAP: Record<PetThemeId, PetThemeConfig> = PET_THEMES.reduce(
   {} as Record<PetThemeId, PetThemeConfig>,
 )
 
+const ACTIVE_THEME_STORAGE_KEY = 'pawpilot_active_pet_theme'
+
 export function getPetTheme(themeId?: string | null): PetThemeConfig {
   if (themeId && themeId in THEME_MAP) {
     return THEME_MAP[themeId as PetThemeId]
   }
   return THEME_MAP.emerald
+}
+
+export function getStoredPetTheme(): PetThemeId | null {
+  try {
+    const stored = window.localStorage.getItem(ACTIVE_THEME_STORAGE_KEY)
+    if (stored && stored in THEME_MAP) {
+      return stored as PetThemeId
+    }
+  } catch {
+    // Ignore storage access errors
+  }
+  return null
+}
+
+export function setStoredPetTheme(themeId?: string | null): void {
+  try {
+    if (themeId && themeId in THEME_MAP) {
+      window.localStorage.setItem(ACTIVE_THEME_STORAGE_KEY, themeId)
+    } else {
+      window.localStorage.removeItem(ACTIVE_THEME_STORAGE_KEY)
+    }
+  } catch {
+    // Ignore storage access errors
+  }
 }
 

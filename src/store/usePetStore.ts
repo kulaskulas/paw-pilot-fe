@@ -1,6 +1,6 @@
 import axios from 'axios'
 import { create } from 'zustand'
-import { getPetTheme } from '../config/petThemes'
+import { getPetTheme, setStoredPetTheme } from '../config/petThemes'
 import { palService } from '../services/palService'
 import { petPostService } from '../services/petPostService'
 import { petProfileService } from '../services/petProfileService'
@@ -118,9 +118,13 @@ export const usePetStore = create<PetState>((set, get) => ({
     try {
       const pets = await petProfileService.getPetProfiles()
       const selected = pets.find((pet) => pet.is_selected) ?? null
+      const nextActive = selected ?? get().activePet
+      if (nextActive?.theme) {
+        setStoredPetTheme(nextActive.theme)
+      }
       set({
         pets,
-        activePet: selected ?? get().activePet,
+        activePet: nextActive,
         isLoadingPets: false,
       })
       return pets
@@ -142,6 +146,10 @@ export const usePetStore = create<PetState>((set, get) => ({
         updatedPets.find((pet) => pet.id === petId) ??
         state.activePet
 
+      if (activePet?.theme) {
+        setStoredPetTheme(activePet.theme)
+      }
+
       return {
         pets: updatedPets,
         activePet: activePet ? { ...activePet, is_selected: true } : null,
@@ -155,11 +163,20 @@ export const usePetStore = create<PetState>((set, get) => ({
   },
 
   setActivePet(pet) {
+    if (pet?.theme) {
+      setStoredPetTheme(pet.theme)
+    }
     set({ activePet: pet })
   },
 
   updatePetInStore(updatedPet) {
     set((state) => {
+      const isUpdatingActive =
+        state.activePet?.id === updatedPet.id || Boolean(updatedPet.is_selected)
+      if (isUpdatingActive && updatedPet.theme) {
+        setStoredPetTheme(updatedPet.theme)
+      }
+
       const nextPostsByPetId: Record<number, FeedPost[]> = {}
       for (const [petIdKey, postList] of Object.entries(state.postsByPetId)) {
         nextPostsByPetId[Number(petIdKey)] = postList.map((post) =>
@@ -485,6 +502,7 @@ export const usePetStore = create<PetState>((set, get) => ({
   },
 
   reset() {
+    setStoredPetTheme(null)
     set(initialState)
   },
 }))

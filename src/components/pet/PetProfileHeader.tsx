@@ -11,7 +11,7 @@ import {
   Plus,
   Users,
 } from 'lucide-react'
-import { getPetTheme } from '../../config/petThemes'
+import { getPetTheme, getStoredPetTheme } from '../../config/petThemes'
 import { useAuth } from '../../context/useAuth'
 import { useDebouncedValue } from '../../hooks/useDebouncedValue'
 import { petProfileService } from '../../services/petProfileService'
@@ -40,15 +40,24 @@ export function PetProfileHeader({
   const { user, logout } = useAuth()
   const activePet = usePetStore((state) => state.activePet)
   const pets = usePetStore((state) => state.pets)
+  const isLoadingPets = usePetStore((state) => state.isLoadingPets)
+  const fetchPets = usePetStore((state) => state.fetchPets)
   const palStatusById = usePetStore((state) => state.palStatusById)
   const pendingPalIds = usePetStore((state) => state.pendingPalIds)
   const dismissingPalIds = usePetStore((state) => state.dismissingPalIds)
   const addPal = usePetStore((state) => state.addPal)
   const confirmPal = usePetStore((state) => state.confirmPal)
 
+  useEffect(() => {
+    if (!user || activePet || pets.length > 0 || isLoadingPets) return
+    void fetchPets().catch(() => undefined)
+  }, [user, activePet, pets.length, isLoadingPets, fetchPets])
+
   const selectedPet = activePet ?? pets.find((pet) => pet.is_selected) ?? null
   const brandHref = selectedPet ? `/pets/${selectedPet.id}` : '/pets'
-  const theme = getPetTheme(themeId ?? selectedPet?.theme)
+  const theme = getPetTheme(
+    themeId ?? selectedPet?.theme ?? getStoredPetTheme(),
+  )
 
   const navigate = useNavigate()
   const menuRef = useRef<HTMLDivElement>(null)
