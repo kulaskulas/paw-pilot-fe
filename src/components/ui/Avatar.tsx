@@ -3,6 +3,7 @@ export type AvatarShape = 'circle' | 'rounded'
 
 interface AvatarProps {
   name: string
+  src?: string | null
   size?: AvatarSize
   shape?: AvatarShape
   colorClass?: string
@@ -24,6 +25,7 @@ const SHAPE_CLASSES: Record<AvatarShape, string> = {
 
 export function Avatar({
   name,
+  src,
   size = 'md',
   shape = 'circle',
   colorClass = 'bg-emerald-600 text-white',
@@ -33,11 +35,14 @@ export function Avatar({
 
   return (
     <div
-      className={`flex shrink-0 items-center justify-center font-bold ${SIZE_CLASSES[size]} ${SHAPE_CLASSES[shape]} ${colorClass} ${className}`.trim()}
-      aria-hidden="true"
+      className={`flex shrink-0 items-center justify-center overflow-hidden font-bold ${SIZE_CLASSES[size]} ${SHAPE_CLASSES[shape]} ${colorClass} ${className}`.trim()}
+      aria-hidden={!src}
     >
-      {initial}
+      {src ? (
+        <img src={src} alt={name} className="h-full w-full object-cover" />
+      ) : (
+        initial
+      )}
     </div>
   )
 }
-

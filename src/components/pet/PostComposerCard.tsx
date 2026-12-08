@@ -1,13 +1,15 @@
 import { useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import axios from 'axios'
 import { Globe, ImagePlus, Loader2, Lock, Send, Users, X } from 'lucide-react'
+import { getPetTheme } from '../../config/petThemes'
 import type { ApiErrorResponse } from '../../types/auth'
 import type {
   CreatePetPostPayload,
+  PetThemeId,
   PostMedia,
   PostVisibility,
 } from '../../types/pet'
-import { Avatar, Button, Card } from '../ui'
+import { Avatar, Button, Card, RichTextEditor } from '../ui'
 
 const MOOD_OPTIONS = [
   'Playtime',
@@ -33,16 +35,22 @@ interface StagedMedia extends PostMedia {
 
 interface PostComposerCardProps {
   petName: string
+  petAvatarUrl?: string | null
+  petTheme?: PetThemeId | null
   onPublish: (payload: CreatePetPostPayload) => Promise<void>
 }
 
 export function PostComposerCard({
   petName,
+  petAvatarUrl,
+  petTheme,
   onPublish,
 }: PostComposerCardProps) {
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const theme = getPetTheme(petTheme)
 
-  const [postText, setPostText] = useState('')
+  const [postHtml, setPostHtml] = useState('')
+  const [plainText, setPlainText] = useState('')
   const [selectedMood, setSelectedMood] = useState(MOOD_OPTIONS[0])
   const [visibility, setVisibility] = useState<PostVisibility>('public')
   const [mediaItems, setMediaItems] = useState<StagedMedia[]>([])
@@ -111,15 +119,15 @@ export function PostComposerCard({
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const trimmed = postText.trim()
-    if (!trimmed && mediaItems.length === 0) return
+    const hasText = Boolean(plainText.trim())
+    if (!hasText && mediaItems.length === 0) return
 
     setErrorMessage(null)
     setIsSubmitting(true)
 
     try {
       await onPublish({
-        content: trimmed,
+        content: hasText ? postHtml : '',
         tag: selectedMood,
         visibility,
         files: mediaItems.map((item) => item.file),
@@ -128,7 +136,8 @@ export function PostComposerCard({
       for (const item of mediaItems) {
         URL.revokeObjectURL(item.url)
       }
-      setPostText('')
+      setPostHtml('')
+      setPlainText('')
       setMediaItems([])
     } catch (error: unknown) {
       if (axios.isAxiosError<ApiErrorResponse>(error)) {
@@ -149,7 +158,7 @@ export function PostComposerCard({
   }
 
   const canSubmit =
-    !isSubmitting && (Boolean(postText.trim()) || mediaItems.length > 0)
+    !isSubmitting && (Boolean(plainText.trim()) || mediaItems.length > 0)
 
   const VisibilityIcon =
     visibility === 'private' ? Lock : visibility === 'pals' ? Users : Globe
@@ -158,15 +167,21 @@ export function PostComposerCard({
     <Card>
       <form onSubmit={handleSubmit}>
         <div className="flex gap-3">
-          <Avatar name={petName} size="md" />
+          <Avatar
+            name={petName}
+            src={petAvatarUrl}
+            size="md"
+            colorClass={`${theme.avatarBg} text-white`}
+          />
           <div className="min-w-0 flex-1">
-            <textarea
-              rows={3}
-              value={postText}
-              onChange={(e) => setPostText(e.target.value)}
+            <RichTextEditor
+              value={postHtml}
+              onChange={(html, text) => {
+                setPostHtml(html)
+                setPlainText(text)
+              }}
               disabled={isSubmitting}
               placeholder={`What's ${petName} up to today?`}
-              className="w-full resize-none rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-emerald-500/20 focus:outline-none disabled:opacity-60"
             />
 
             {errorMessage && (
@@ -181,37 +196,47 @@ export function PostComposerCard({
                   mediaItems.length === 1 ? 'grid-cols-1' : 'grid-cols-2'
                 }`}
               >
-                {mediaItems.map((item) => (
-                  <div
-                    key={item.id}
-                    className="group relative overflow-hidden rounded-xl border border-slate-200 bg-slate-100"
-                  >
-                    {item.type === 'video' ? (
-                      <video
-                        src={item.url}
-                        controls
-                        playsInline
-                        className="max-h-64 w-full object-cover"
-                      />
-                    ) : (
-                      <img
-                        src={item.url}
-                        alt={item.name}
-                        className="max-h-64 w-full object-cover"
-                      />
-                    )}
+                {mediaItems.map((item, index) => {
+                  const isThirdSpan = mediaItems.length === 3 && index === 2
+                  const isFullWidth = mediaItems.length === 1 || isThirdSpan
+                  const mediaSizeClass = isFullWidth
+                    ? 'max-h-64 w-full object-cover'
+                    : 'h-44 w-full object-cover sm:h-52'
 
-                    <button
-                      type="button"
-                      disabled={isSubmitting}
-                      onClick={() => handleRemoveMedia(item.id)}
-                      aria-label={`Remove ${item.name}`}
-                      className="absolute top-2 right-2 flex h-7 w-7 items-center justify-center rounded-full bg-slate-900/70 text-white transition hover:bg-slate-900 disabled:opacity-50"
+                  return (
+                    <div
+                      key={item.id}
+                      className={`group relative overflow-hidden rounded-xl border border-slate-200 bg-slate-100 ${
+                        isThirdSpan ? 'col-span-2' : ''
+                      }`}
                     >
-                      <X className="h-4 w-4" />
-                    </button>
-                  </div>
-                ))}
+                      {item.type === 'video' ? (
+                        <video
+                          src={item.url}
+                          controls
+                          playsInline
+                          className={mediaSizeClass}
+                        />
+                      ) : (
+                        <img
+                          src={item.url}
+                          alt={item.name}
+                          className={mediaSizeClass}
+                        />
+                      )}
+
+                      <button
+                        type="button"
+                        disabled={isSubmitting}
+                        onClick={() => handleRemoveMedia(item.id)}
+                        aria-label={`Remove ${item.name}`}
+                        className="absolute top-2 right-2 flex h-7 w-7 items-center justify-center rounded-full bg-slate-900/70 text-white transition hover:bg-slate-900 disabled:opacity-50"
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
+                    </div>
+                  )
+                })}
               </div>
             )}
 

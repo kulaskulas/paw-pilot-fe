@@ -1,17 +1,22 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
+import axios from 'axios'
 import {
   ChevronDown,
   Home,
   KeyRound,
+  Loader2,
   LogOut,
   PawPrint,
   Plus,
   Users,
 } from 'lucide-react'
+import { getPetTheme } from '../../config/petThemes'
 import { useAuth } from '../../context/useAuth'
+import { useDebouncedValue } from '../../hooks/useDebouncedValue'
+import { petProfileService } from '../../services/petProfileService'
 import { usePetStore } from '../../store'
-import type { SearchablePal } from '../../types/pet'
+import type { PetProfile, PetThemeId, SearchablePal } from '../../types/pet'
 import { Avatar, SearchInput } from '../ui'
 import { PalListItem } from './PalListItem'
 import { PalNotificationsMenu } from './PalNotificationsMenu'
@@ -23,25 +28,91 @@ interface PetProfileHeaderProps {
   subtitle?: string
   showSwitchPet?: boolean
   showSearch?: boolean
+  themeId?: PetThemeId | null
 }
 
 export function PetProfileHeader({
   title = 'PawPilot',
   showSwitchPet = true,
   showSearch = true,
+  themeId,
 }: PetProfileHeaderProps) {
   const { user, logout } = useAuth()
-  const palSuggestions = usePetStore((state) => state.palSuggestions)
+  const activePet = usePetStore((state) => state.activePet)
+  const pets = usePetStore((state) => state.pets)
+  const palStatusById = usePetStore((state) => state.palStatusById)
   const pendingPalIds = usePetStore((state) => state.pendingPalIds)
   const dismissingPalIds = usePetStore((state) => state.dismissingPalIds)
   const addPal = usePetStore((state) => state.addPal)
+  const confirmPal = usePetStore((state) => state.confirmPal)
+
+  const selectedPet = activePet ?? pets.find((pet) => pet.is_selected) ?? null
+  const brandHref = selectedPet ? `/pets/${selectedPet.id}` : '/pets'
+  const theme = getPetTheme(themeId ?? selectedPet?.theme)
 
   const navigate = useNavigate()
   const menuRef = useRef<HTMLDivElement>(null)
+  const searchRef = useRef<HTMLDivElement>(null)
 
   const [isLoggingOut, setIsLoggingOut] = useState(false)
   const [isMenuOpen, setIsMenuOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
+  const [isSearchOpen, setIsSearchOpen] = useState(false)
+  const [searchState, setSearchState] = useState<{
+    query: string
+    results: PetProfile[]
+  }>({ query: '', results: [] })
+
+  const trimmedQuery = searchQuery.trim()
+  const debouncedQuery = useDebouncedValue(trimmedQuery, 300)
+
+  useEffect(() => {
+    if (!debouncedQuery) return
+
+    const controller = new AbortController()
+
+    petProfileService
+      .searchPets(debouncedQuery, controller.signal)
+      .then((matchedPets) => {
+        if (!controller.signal.aborted) {
+          setSearchState({ query: debouncedQuery, results: matchedPets })
+        }
+      })
+      .catch((error: unknown) => {
+        if (axios.isCancel(error) || controller.signal.aborted) return
+        setSearchState({ query: debouncedQuery, results: [] })
+      })
+
+    return () => {
+      controller.abort()
+    }
+  }, [debouncedQuery])
+
+  useEffect(() => {
+    if (!isSearchOpen) return
+
+    function handleClickOutside(event: MouseEvent) {
+      if (
+        searchRef.current &&
+        !searchRef.current.contains(event.target as Node)
+      ) {
+        setIsSearchOpen(false)
+      }
+    }
+
+    function handleEscape(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        setIsSearchOpen(false)
+      }
+    }
+
+    document.addEventListener('mousedown', handleClickOutside)
+    document.addEventListener('keydown', handleEscape)
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside)
+      document.removeEventListener('keydown', handleEscape)
+    }
+  }, [isSearchOpen])
 
   useEffect(() => {
     if (!isMenuOpen) return
@@ -66,15 +137,20 @@ export function PetProfileHeader({
     }
   }, [isMenuOpen])
 
-  const trimmedQuery = searchQuery.trim().toLowerCase()
-  const searchResults = trimmedQuery
-    ? palSuggestions.filter(
-        (pal) =>
-          pal.name.toLowerCase().includes(trimmedQuery) ||
-          pal.species.toLowerCase().includes(trimmedQuery) ||
-          (pal.breed?.toLowerCase().includes(trimmedQuery) ?? false),
-      )
-    : []
+  const isSearching =
+    Boolean(trimmedQuery) && searchState.query !== trimmedQuery
+  const searchResults: SearchablePal[] =
+    trimmedQuery && searchState.query === trimmedQuery
+      ? searchState.results.map((pet) => ({
+          id: pet.id,
+          name: pet.name,
+          species: pet.species,
+          breed: pet.breed ?? null,
+          avatarColor: getPetTheme(pet.theme).avatarBg,
+          avatarUrl: pet.profile_picture_url ?? null,
+          status: palStatusById[pet.id] ?? pet.pal_status ?? 'none',
+        }))
+      : []
 
   async function handleLogout() {
     setIsLoggingOut(true)
@@ -88,11 +164,15 @@ export function PetProfileHeader({
   }
 
   return (
-    <header className="sticky top-0 z-20 border-b border-emerald-200/80 bg-white/90 backdrop-blur-md">
+    <header
+      className={`sticky top-0 z-20 border-b bg-white/90 backdrop-blur-md transition-colors ${theme.headerBorder}`}
+    >
       <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-3 gap-y-2.5 px-4 py-3 md:flex-nowrap md:gap-4">
         {/* Left: Compact Brand */}
-        <Link to="/pets" className="flex min-w-0 items-center gap-2.5">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-xs">
+        <Link to={brandHref} className="flex min-w-0 items-center gap-2.5">
+          <div
+            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-white shadow-xs transition-colors ${theme.brandBg}`}
+          >
             <PawPrint className="h-5 w-5" />
           </div>
           <span className="truncate text-base font-bold text-slate-900 sm:text-lg">
@@ -102,30 +182,49 @@ export function PetProfileHeader({
 
         {/* Center: Compact Pet/Pal Search */}
         {showSearch && (
-          <div className="relative order-3 w-full md:order-2 md:w-auto md:max-w-sm md:flex-1">
+          <div
+            ref={searchRef}
+            onFocus={() => setIsSearchOpen(true)}
+            className="relative order-3 w-full md:order-2 md:w-auto md:max-w-sm md:flex-1"
+          >
             <SearchInput
               value={searchQuery}
-              onChange={setSearchQuery}
+              onChange={(nextValue) => {
+                setSearchQuery(nextValue)
+                setIsSearchOpen(true)
+              }}
               placeholder="Search pets or pals..."
               clearLabel="Clear pet search"
             />
 
-            {trimmedQuery && (
+            {isSearchOpen && trimmedQuery && (
               <div className="absolute right-0 left-0 z-30 mt-2 rounded-2xl border border-slate-200 bg-white p-3 shadow-lg">
-                {searchResults.length === 0 ? (
+                {isSearching ? (
+                  <div className="flex items-center justify-center gap-2 py-3 text-xs text-slate-500">
+                    <Loader2 className="h-3.5 w-3.5 animate-spin text-emerald-600" />
+                    <span>Searching pets...</span>
+                  </div>
+                ) : searchResults.length === 0 ? (
                   <p className="py-2 text-center text-xs text-slate-400">
                     No pets found for &ldquo;{searchQuery}&rdquo;
                   </p>
                 ) : (
-                  <ul className="space-y-2.5">
+                  <ul className="max-h-72 space-y-2.5 overflow-y-auto">
                     {searchResults.map((pal) => (
                       <PalListItem
                         key={pal.id}
                         pal={pal}
                         isLoading={Boolean(pendingPalIds[pal.id])}
                         isDismissing={Boolean(dismissingPalIds[pal.id])}
-                        onAddPal={(palId) => void addPal(palId)}
-                        onSelectPalLink={() => setSearchQuery('')}
+                        onAddPal={(palId) =>
+                          void (pal.status === 'incoming'
+                            ? confirmPal(palId)
+                            : addPal(palId))
+                        }
+                        onSelectPalLink={() => {
+                          setSearchQuery('')
+                          setIsSearchOpen(false)
+                        }}
                         avatarSize="sm"
                       />
                     ))}
@@ -142,7 +241,7 @@ export function PetProfileHeader({
 
           <Link
             to="/pet-profile/create"
-            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-2 text-sm font-medium text-white transition hover:bg-emerald-700"
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-white transition ${theme.brandBg} ${theme.brandHoverBg}`}
           >
             <Plus className="h-4 w-4" />
             <span className="hidden sm:inline">Add pet</span>

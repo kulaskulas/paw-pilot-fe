@@ -96,6 +96,7 @@ export function PalNotificationsMenu() {
                   >
                     <Avatar
                       name={request.name}
+                      src={request.avatarUrl}
                       size="sm"
                       colorClass={`${request.avatarColor} text-white`}
                     />

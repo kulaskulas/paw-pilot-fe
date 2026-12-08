@@ -35,6 +35,7 @@ export function PalListItem({
       >
         <Avatar
           name={pal.name}
+          src={pal.avatarUrl}
           size={avatarSize}
           colorClass={`${pal.avatarColor} text-white`}
         />

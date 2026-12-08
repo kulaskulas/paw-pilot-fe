@@ -9,7 +9,8 @@ import {
   PetProfileHeader,
   PostComposerCard,
 } from '../../components/pet'
-import { Card } from '../../components/ui'
+import { Card, InfiniteScrollTrigger } from '../../components/ui'
+import { getPetTheme } from '../../config/petThemes'
 import { useAuth } from '../../context/useAuth'
 import { petProfileService } from '../../services/petProfileService'
 import { usePetStore } from '../../store'
@@ -51,14 +52,19 @@ export function PetDashboardPage() {
   const dismissingPalIds = usePetStore((state) => state.dismissingPalIds)
   const isLoadingPals = usePetStore((state) => state.isLoadingPals)
   const isLoadingPosts = usePetStore((state) => state.isLoadingPosts)
+  const isLoadingMorePosts = usePetStore((state) => state.isLoadingMorePosts)
   const posts = usePetStore(
     (state) => state.postsByPetId[numericPetId] ?? EMPTY_POSTS,
+  )
+  const postPagination = usePetStore(
+    (state) => state.postPaginationByPetId[numericPetId],
   )
   const selectPet = usePetStore((state) => state.selectPet)
   const setActivePet = usePetStore((state) => state.setActivePet)
   const fetchPalSuggestions = usePetStore((state) => state.fetchPalSuggestions)
   const addPal = usePetStore((state) => state.addPal)
   const fetchPosts = usePetStore((state) => state.fetchPosts)
+  const fetchMorePosts = usePetStore((state) => state.fetchMorePosts)
   const createPost = usePetStore((state) => state.createPost)
   const togglePostLike = usePetStore((state) => state.togglePostLike)
 
@@ -140,10 +146,14 @@ export function PetDashboardPage() {
     ? pet.name.toLowerCase().replace(/[^a-z0-9]+/g, '') || `pet${pet.id}`
     : ''
   const ageLabel = pet ? formatAge(pet.date_of_birth) : null
+  const theme = getPetTheme(pet?.theme)
 
   return (
-    <div className="min-h-screen bg-slate-50">
-      <PetProfileHeader title={pet ? `${pet.name}'s Feed` : 'Pet Dashboard'} />
+    <div className={`min-h-screen transition-colors ${theme.pageBg}`}>
+      <PetProfileHeader
+        title={pet ? `${pet.name}'s Feed` : 'Pet Dashboard'}
+        themeId={pet?.theme}
+      />
 
       <main className="mx-auto max-w-5xl px-4 py-8">
         {isLoading ? (
@@ -169,15 +179,15 @@ export function PetDashboardPage() {
               pet={pet}
               handle={handle}
               ageLabel={ageLabel}
-              postsCount={posts.length}
+              postsCount={postPagination?.total ?? posts.length}
               palsCount={connectedPalsCount}
               pawsCount={totalPawsCount}
               isOwnPet={user?.id === pet.user_id}
               showAddPalAction={user?.id !== pet.user_id}
             />
 
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-              <aside className="space-y-4">
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 lg:items-start">
+              <aside className="space-y-4 lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto">
                 <PetAboutCard pet={pet} ownerName={user?.name} />
                 <PalsSuggestionsCard
                   petName={pet.name}
@@ -194,6 +204,8 @@ export function PetDashboardPage() {
               <div className="space-y-5 lg:col-span-2">
                 <PostComposerCard
                   petName={pet.name}
+                  petAvatarUrl={pet.profile_picture_url}
+                  petTheme={pet.theme}
                   onPublish={async (payload) => {
                     await createPost(pet.id, payload)
                   }}
@@ -212,18 +224,28 @@ export function PetDashboardPage() {
                       </p>
                     </Card>
                   ) : (
-                    posts.map((post) => (
-                      <FeedPostCard
-                        key={post.id}
-                        post={post}
-                        petName={pet.name}
-                        petSpecies={pet.species}
-                        handle={handle}
-                        onToggleLike={(postId) =>
-                          togglePostLike(pet.id, postId)
-                        }
+                    <>
+                      {posts.map((post) => (
+                        <FeedPostCard
+                          key={post.id}
+                          post={post}
+                          petName={pet.name}
+                          petSpecies={pet.species}
+                          petAvatarUrl={pet.profile_picture_url}
+                          petTheme={pet.theme}
+                          handle={handle}
+                          onToggleLike={(postId) =>
+                            togglePostLike(pet.id, postId)
+                          }
+                        />
+                      ))}
+
+                      <InfiniteScrollTrigger
+                        hasMore={Boolean(postPagination?.has_more)}
+                        isLoading={isLoadingMorePosts}
+                        onLoadMore={() => void fetchMorePosts(pet.id)}
                       />
-                    ))
+                    </>
                   )}
                 </div>
               </div>

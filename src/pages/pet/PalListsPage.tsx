@@ -3,17 +3,10 @@ import { Link } from 'react-router'
 import { MoreHorizontal } from 'lucide-react'
 import { AddPalButton, PetProfileHeader } from '../../components/pet'
 import { Avatar } from '../../components/ui'
+import { getPetTheme } from '../../config/petThemes'
 import { palService } from '../../services/palService'
 import { usePetStore } from '../../store'
 import type { PalRecord, PetProfile } from '../../types/pet'
-
-const AVATAR_COLORS = [
-  'bg-emerald-500 text-white',
-  'bg-amber-500 text-white',
-  'bg-sky-500 text-white',
-  'bg-violet-500 text-white',
-  'bg-rose-500 text-white',
-]
 
 type PalTab = 'accepted' | 'received' | 'sent'
 
@@ -131,8 +124,10 @@ export function PalListsPage() {
         ? 'No incoming pal requests.'
         : 'No pending sent requests.'
 
+  const activeTheme = getPetTheme(activePet?.theme)
+
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className={`min-h-screen transition-colors ${activeTheme.pageBg}`}>
       <PetProfileHeader title="My Pals" />
 
       <main className="mx-auto max-w-2xl px-4 py-10">
@@ -142,7 +137,9 @@ export function PalListsPage() {
               <h1 className="text-xl font-bold text-slate-900">
                 {activePet ? `${activePet.name}'s Pals` : 'My Pals'}
               </h1>
-              <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700">
+              <span
+                className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${activeTheme.badgeClass}`}
+              >
                 {counts.accepted} {counts.accepted === 1 ? 'Pal' : 'Pals'}
               </span>
             </div>
@@ -209,58 +206,62 @@ export function PalListsPage() {
               </p>
             ) : (
               <ul className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
-                {visibleEntries.map((entry, index) => (
-                  <li
-                    key={entry.recordId}
-                    className="flex items-center justify-between gap-2.5 rounded-xl border border-slate-100 p-2.5 transition hover:border-emerald-200 hover:bg-slate-50/60"
-                  >
-                    <Link
-                      to={`/pals/${entry.pet.id}`}
-                      className="group flex min-w-0 flex-1 items-center gap-2.5 rounded-lg py-0.5 transition hover:opacity-90"
+                {visibleEntries.map((entry) => {
+                  const palTheme = getPetTheme(entry.pet.theme)
+                  return (
+                    <li
+                      key={entry.recordId}
+                      className="flex items-center justify-between gap-2.5 rounded-xl border border-slate-100 p-2.5 transition hover:border-emerald-200 hover:bg-slate-50/60"
                     >
-                      <Avatar
-                        name={entry.pet.name}
-                        size="md"
-                        colorClass={AVATAR_COLORS[index % AVATAR_COLORS.length]}
-                      />
-
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-semibold text-slate-900 group-hover:text-emerald-700 group-hover:underline">
-                          {entry.pet.name}
-                        </p>
-
-                        <p className="truncate text-xs text-slate-500">
-                          {entry.pet.breed
-                            ? `${entry.pet.species} • ${entry.pet.breed}`
-                            : entry.pet.species}
-                        </p>
-                      </div>
-                    </Link>
-
-                    {entry.tab === 'received' ? (
-                      <AddPalButton
-                        size="sm"
-                        status="incoming"
-                        isLoading={Boolean(pendingPalIds[entry.pet.id])}
-                        onClick={() => void handleConfirm(entry.pet.id)}
-                      />
-                    ) : entry.tab === 'sent' ? (
-                      <AddPalButton
-                        size="sm"
-                        status="requested"
-                        onClick={() => undefined}
-                      />
-                    ) : (
                       <Link
                         to={`/pals/${entry.pet.id}`}
-                        aria-label={`View ${entry.pet.name}'s profile`}
-                        className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+                        className="group flex min-w-0 flex-1 items-center gap-2.5 rounded-lg py-0.5 transition hover:opacity-90"
                       >
-                        <MoreHorizontal className="h-4 w-4" />
+                        <Avatar
+                          name={entry.pet.name}
+                          src={entry.pet.profile_picture_url}
+                          size="md"
+                          colorClass={`${palTheme.avatarBg} text-white`}
+                        />
+
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-semibold text-slate-900 group-hover:text-emerald-700 group-hover:underline">
+                            {entry.pet.name}
+                          </p>
+
+                          <p className="truncate text-xs text-slate-500">
+                            {entry.pet.breed
+                              ? `${entry.pet.species} • ${entry.pet.breed}`
+                              : entry.pet.species}
+                          </p>
+                        </div>
                       </Link>
-                    )}
-                  </li>
-                ))}
+
+                      {entry.tab === 'received' ? (
+                        <AddPalButton
+                          size="sm"
+                          status="incoming"
+                          isLoading={Boolean(pendingPalIds[entry.pet.id])}
+                          onClick={() => void handleConfirm(entry.pet.id)}
+                        />
+                      ) : entry.tab === 'sent' ? (
+                        <AddPalButton
+                          size="sm"
+                          status="requested"
+                          onClick={() => undefined}
+                        />
+                      ) : (
+                        <Link
+                          to={`/pals/${entry.pet.id}`}
+                          aria-label={`View ${entry.pet.name}'s profile`}
+                          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+                        >
+                          <MoreHorizontal className="h-4 w-4" />
+                        </Link>
+                      )}
+                    </li>
+                  )
+                })}
               </ul>
             )}
           </div>

@@ -9,7 +9,8 @@ import {
   PetHeroCard,
   PetProfileHeader,
 } from '../../components/pet'
-import { Card } from '../../components/ui'
+import { Card, InfiniteScrollTrigger } from '../../components/ui'
+import { getPetTheme } from '../../config/petThemes'
 import { useAuth } from '../../context/useAuth'
 import { petProfileService } from '../../services/petProfileService'
 import { usePetStore } from '../../store'
@@ -46,6 +47,7 @@ export function PalProfilePage() {
   const numericPalId = Number(palId)
   const isValidPalId = Number.isInteger(numericPalId) && numericPalId > 0
 
+  const activePet = usePetStore((state) => state.activePet)
   const palStatus = usePetStore(
     (state) => state.palStatusById[numericPalId] ?? 'none',
   )
@@ -53,12 +55,17 @@ export function PalProfilePage() {
     Boolean(state.pendingPalIds[numericPalId]),
   )
   const isLoadingPosts = usePetStore((state) => state.isLoadingPosts)
+  const isLoadingMorePosts = usePetStore((state) => state.isLoadingMorePosts)
   const posts = usePetStore(
     (state) => state.postsByPetId[numericPalId] ?? EMPTY_POSTS,
+  )
+  const postPagination = usePetStore(
+    (state) => state.postPaginationByPetId[numericPalId],
   )
   const addPal = usePetStore((state) => state.addPal)
   const setPalStatus = usePetStore((state) => state.setPalStatus)
   const fetchPosts = usePetStore((state) => state.fetchPosts)
+  const fetchMorePosts = usePetStore((state) => state.fetchMorePosts)
   const togglePostLike = usePetStore((state) => state.togglePostLike)
 
   const [pal, setPal] = useState<PetProfile | null>(null)
@@ -115,10 +122,13 @@ export function PalProfilePage() {
   const ageLabel = pal ? formatAge(pal.date_of_birth) : null
   const isOwnPet = Boolean(pal && user && pal.user_id === user.id)
   const totalPawsCount = posts.reduce((sum, post) => sum + post.likes, 0)
+  const theme = getPetTheme(pal?.theme)
 
   return (
-    <div className="min-h-screen bg-slate-50">
-      <PetProfileHeader title={pal ? pal.name : 'Pal Profile'} />
+    <div className={`min-h-screen transition-colors ${theme.pageBg}`}>
+      <PetProfileHeader
+        title={activePet ? `${activePet.name}'s Feed` : 'PawPilot'}
+      />
 
       <main className="mx-auto max-w-5xl px-4 py-8">
         <button
@@ -153,7 +163,7 @@ export function PalProfilePage() {
               pet={pal}
               handle={handle}
               ageLabel={ageLabel}
-              postsCount={posts.length}
+              postsCount={postPagination?.total ?? posts.length}
               palsCount={pal.accepted_pals_count ?? 0}
               pawsCount={totalPawsCount}
               actionSlot={
@@ -174,8 +184,8 @@ export function PalProfilePage() {
               }
             />
 
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-              <aside className="space-y-4">
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 lg:items-start">
+              <aside className="space-y-4 lg:sticky lg:top-20">
                 <PetAboutCard
                   pet={pal}
                   ownerName={pal.user?.name ?? 'PawPilot Member'}
@@ -195,16 +205,28 @@ export function PalProfilePage() {
                     </p>
                   </Card>
                 ) : (
-                  posts.map((post) => (
-                    <FeedPostCard
-                      key={post.id}
-                      post={post}
-                      petName={pal.name}
-                      petSpecies={pal.species}
-                      handle={handle}
-                      onToggleLike={(postId) => togglePostLike(pal.id, postId)}
+                  <>
+                    {posts.map((post) => (
+                      <FeedPostCard
+                        key={post.id}
+                        post={post}
+                        petName={pal.name}
+                        petSpecies={pal.species}
+                        petAvatarUrl={pal.profile_picture_url}
+                        petTheme={pal.theme}
+                        handle={handle}
+                        onToggleLike={(postId) =>
+                          togglePostLike(pal.id, postId)
+                        }
+                      />
+                    ))}
+
+                    <InfiniteScrollTrigger
+                      hasMore={Boolean(postPagination?.has_more)}
+                      isLoading={isLoadingMorePosts}
+                      onLoadMore={() => void fetchMorePosts(pal.id)}
                     />
-                  ))
+                  </>
                 )}
               </div>
             </div>

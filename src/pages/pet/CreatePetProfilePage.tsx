@@ -1,27 +1,78 @@
-import { useState, type FormEvent } from 'react'
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+} from 'react'
 import { Navigate, useNavigate } from 'react-router'
 import axios from 'axios'
-import { PawPrint } from 'lucide-react'
+import { Camera, PawPrint, X } from 'lucide-react'
 import { PetProfileHeader } from '../../components/pet'
+import { Avatar } from '../../components/ui'
 import { useAuth } from '../../context/useAuth'
 import { petProfileService } from '../../services/petProfileService'
 import type { ApiErrorResponse, ValidationErrors } from '../../types/auth'
 
+const MAX_AVATAR_BYTES = 5 * 1024 * 1024 // 5 MB (matches backend max:5120)
+
 export function CreatePetProfilePage() {
   const { profileIncomplete } = useAuth()
   const navigate = useNavigate()
+  const fileInputRef = useRef<HTMLInputElement>(null)
 
   const [name, setName] = useState('')
   const [species, setSpecies] = useState('')
   const [breed, setBreed] = useState('')
   const [gender, setGender] = useState('')
   const [dateOfBirth, setDateOfBirth] = useState('')
+  const [profilePicture, setProfilePicture] = useState<File | null>(null)
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [fieldErrors, setFieldErrors] = useState<ValidationErrors>({})
   const [isSubmitting, setIsSubmitting] = useState(false)
 
+  useEffect(() => {
+    return () => {
+      if (previewUrl) {
+        URL.revokeObjectURL(previewUrl)
+      }
+    }
+  }, [previewUrl])
+
   if (profileIncomplete) {
     return <Navigate to="/create-profile" replace />
+  }
+
+  function handlePictureChange(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+
+    if (!file.type.startsWith('image/')) {
+      setErrorMessage('Please select a valid image file (JPG, PNG, WEBP, GIF).')
+      return
+    }
+
+    if (file.size > MAX_AVATAR_BYTES) {
+      setErrorMessage('Profile picture must be 5 MB or smaller.')
+      return
+    }
+
+    setErrorMessage(null)
+    if (previewUrl) {
+      URL.revokeObjectURL(previewUrl)
+    }
+    setProfilePicture(file)
+    setPreviewUrl(URL.createObjectURL(file))
+  }
+
+  function handleRemovePicture() {
+    if (previewUrl) {
+      URL.revokeObjectURL(previewUrl)
+    }
+    setProfilePicture(null)
+    setPreviewUrl(null)
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -37,6 +88,7 @@ export function CreatePetProfilePage() {
         breed,
         gender,
         date_of_birth: dateOfBirth,
+        profile_picture: profilePicture,
       })
       navigate(`/pets/${response.pet.id}`, { replace: true })
     } catch (error: unknown) {
@@ -87,6 +139,54 @@ export function CreatePetProfilePage() {
           )}
 
           <form onSubmit={handleSubmit} className="space-y-4">
+            <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-slate-200 bg-slate-50/70 p-4">
+              <div className="relative">
+                <Avatar
+                  name={name || 'P'}
+                  src={previewUrl}
+                  size="xl"
+                  shape="rounded"
+                  colorClass="bg-emerald-600 text-white shadow-sm"
+                />
+                {previewUrl && (
+                  <button
+                    type="button"
+                    onClick={handleRemovePicture}
+                    aria-label="Remove selected photo"
+                    className="absolute -top-2 -right-2 flex h-6 w-6 items-center justify-center rounded-full bg-slate-900/80 text-white transition hover:bg-slate-900"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                )}
+              </div>
+
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/gif"
+                onChange={handlePictureChange}
+                className="hidden"
+              />
+
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={isSubmitting}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
+              >
+                <Camera className="h-3.5 w-3.5 text-emerald-600" />
+                {previewUrl ? 'Change photo' : 'Upload pet photo (optional)'}
+              </button>
+              <p className="text-[11px] text-slate-400">
+                JPG, PNG, WEBP, or GIF up to 5 MB
+              </p>
+              {fieldErrors.profile_picture?.[0] && (
+                <p className="text-xs text-red-600">
+                  {fieldErrors.profile_picture[0]}
+                </p>
+              )}
+            </div>
+
             <div>
               <label
                 htmlFor="pet_name"

@@ -1,5 +1,39 @@
 import { api } from '../lib/api'
-import type { CreatePetProfilePayload, PetProfile } from '../types/pet'
+import type {
+  CreatePetProfilePayload,
+  PetProfile,
+  UpdatePetProfilePayload,
+} from '../types/pet'
+
+function buildPetProfileFormData(
+  payload: CreatePetProfilePayload | UpdatePetProfilePayload,
+): FormData {
+  const formData = new FormData()
+  formData.append('name', payload.name.trim())
+  formData.append('species', payload.species.trim())
+  formData.append('gender', payload.gender.trim())
+
+  if (payload.breed?.trim()) {
+    formData.append('breed', payload.breed.trim())
+  }
+  if (payload.date_of_birth?.trim()) {
+    formData.append('date_of_birth', payload.date_of_birth.trim())
+  }
+  if (payload.profile_picture) {
+    formData.append('profile_picture', payload.profile_picture)
+  }
+  if (payload.cover_photo) {
+    formData.append('cover_photo', payload.cover_photo)
+  }
+  if ('remove_cover_photo' in payload && payload.remove_cover_photo) {
+    formData.append('remove_cover_photo', '1')
+  }
+  if (payload.theme) {
+    formData.append('theme', payload.theme)
+  }
+
+  return formData
+}
 
 export const petProfileService = {
   async getPetProfiles(): Promise<PetProfile[]> {
@@ -15,14 +49,31 @@ export const petProfileService = {
   async createPetProfile(
     payload: CreatePetProfilePayload,
   ): Promise<{ message: string; pet: PetProfile }> {
+    const formData = buildPetProfileFormData(payload)
     const { data } = await api.post<{ message: string; pet: PetProfile }>(
       '/pet-profile/store',
+      formData,
       {
-        name: payload.name.trim(),
-        species: payload.species.trim(),
-        breed: payload.breed?.trim() || null,
-        gender: payload.gender.trim(),
-        date_of_birth: payload.date_of_birth?.trim() || null,
+        headers: {
+          'Content-Type': undefined,
+        },
+      },
+    )
+    return data
+  },
+
+  async updatePetProfile(
+    id: number,
+    payload: UpdatePetProfilePayload,
+  ): Promise<{ message: string; pet: PetProfile }> {
+    const formData = buildPetProfileFormData(payload)
+    const { data } = await api.post<{ message: string; pet: PetProfile }>(
+      `/pet-profile/${id}/update`,
+      formData,
+      {
+        headers: {
+          'Content-Type': undefined,
+        },
       },
     )
     return data
@@ -36,6 +87,17 @@ export const petProfileService = {
       { pet_id: petId },
     )
     return data
+  },
+
+  async searchPets(query: string, signal?: AbortSignal): Promise<PetProfile[]> {
+    const { data } = await api.get<{ pets: PetProfile[] }>(
+      '/pet-profile/search',
+      {
+        params: { q: query },
+        signal,
+      },
+    )
+    return data.pets
   },
 
   async getPalSuggestions(): Promise<PetProfile[]> {

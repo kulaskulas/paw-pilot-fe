@@ -9,14 +9,6 @@ import { usePetStore } from '../../store'
 import type { ApiErrorResponse } from '../../types/auth'
 import type { PetProfile } from '../../types/pet'
 
-const AVATAR_GRADIENTS = [
-  'from-emerald-500 to-teal-600',
-  'from-indigo-500 to-violet-600',
-  'from-amber-500 to-orange-600',
-  'from-rose-500 to-pink-600',
-  'from-sky-500 to-blue-600',
-]
-
 export function PetSelectionPage() {
   const { profileIncomplete } = useAuth()
   const pets = usePetStore((state) => state.pets)
@@ -106,13 +98,10 @@ export function PetSelectionPage() {
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {pets.map((pet, index) => (
+            {pets.map((pet) => (
               <PetProfileCard
                 key={pet.id}
                 pet={pet}
-                gradientClass={
-                  AVATAR_GRADIENTS[index % AVATAR_GRADIENTS.length]
-                }
                 isSelecting={selectingPetId === pet.id}
                 disabled={selectingPetId !== null}
                 onSelect={handleSelectPet}

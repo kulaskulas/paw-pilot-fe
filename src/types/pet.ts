@@ -3,6 +3,14 @@ export interface PetOwner {
   name: string
 }
 
+export type PetThemeId =
+  | 'emerald'
+  | 'ocean'
+  | 'sunset'
+  | 'berry'
+  | 'lavender'
+  | 'midnight'
+
 export interface PetProfile {
   id: number
   user_id: number
@@ -11,6 +19,11 @@ export interface PetProfile {
   breed: string | null
   gender: string
   date_of_birth: string | null
+  profile_picture?: string | null
+  profile_picture_url?: string | null
+  cover_photo?: string | null
+  cover_photo_url?: string | null
+  theme?: PetThemeId
   is_selected?: boolean
   accepted_pals_count?: number
   pal_status?: PalStatus
@@ -25,6 +38,13 @@ export interface CreatePetProfilePayload {
   breed?: string
   gender: string
   date_of_birth?: string
+  profile_picture?: File | null
+  cover_photo?: File | null
+  theme?: PetThemeId
+}
+
+export interface UpdatePetProfilePayload extends CreatePetProfilePayload {
+  remove_cover_photo?: boolean
 }
 
 export type PalStatus = 'none' | 'requested' | 'incoming' | 'connected'
@@ -48,6 +68,7 @@ export interface SearchablePal {
   species: string
   breed: string | null
   avatarColor: string
+  avatarUrl?: string | null
   status: PalStatus
 }
 
@@ -74,6 +95,9 @@ export interface PostAuthorPet {
   name: string
   species: string
   breed: string | null
+  profile_picture?: string | null
+  profile_picture_url?: string | null
+  theme?: PetThemeId
 }
 
 export interface BackendPetPost {
@@ -93,6 +117,14 @@ export interface CreatePetPostPayload {
   tag: string
   visibility: PostVisibility
   files: File[]
+}
+
+export interface PostsPagination {
+  current_page: number
+  last_page: number
+  per_page: number
+  total: number
+  has_more: boolean
 }
 
 export interface FeedPost {

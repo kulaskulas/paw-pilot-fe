@@ -1,12 +1,27 @@
 import { api } from '../lib/api'
-import type { BackendPetPost, CreatePetPostPayload } from '../types/pet'
+import type {
+  BackendPetPost,
+  CreatePetPostPayload,
+  PostsPagination,
+} from '../types/pet'
+
+export interface PaginatedPostsResponse {
+  posts: BackendPetPost[]
+  pagination: PostsPagination
+}
 
 export const petPostService = {
-  async getPosts(petProfileId?: number): Promise<BackendPetPost[]> {
-    const { data } = await api.get<{ posts: BackendPetPost[] }>('/posts', {
-      params: petProfileId ? { pet_profile_id: petProfileId } : undefined,
+  async getPosts(
+    petProfileId?: number,
+    page = 1,
+  ): Promise<PaginatedPostsResponse> {
+    const { data } = await api.get<PaginatedPostsResponse>('/posts', {
+      params: {
+        ...(petProfileId ? { pet_profile_id: petProfileId } : {}),
+        page,
+      },
     })
-    return data.posts
+    return data
   },
 
   async createPost(
@@ -40,4 +55,3 @@ export const petPostService = {
     return data
   },
 }
-

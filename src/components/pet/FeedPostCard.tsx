@@ -1,34 +1,44 @@
+import { memo, useState } from 'react'
 import { Link } from 'react-router'
 import {
   Globe,
-  Heart,
   Lock,
   MessageCircle,
   PawPrint,
   Sparkles,
   Users,
 } from 'lucide-react'
-import type { FeedPost } from '../../types/pet'
-import { Avatar, Badge, Card } from '../ui'
+import { getPetTheme } from '../../config/petThemes'
+import type { FeedPost, PetThemeId } from '../../types/pet'
+import { Avatar, Badge, Card, MediaLightbox, RichTextContent } from '../ui'
 
 interface FeedPostCardProps {
   post: FeedPost
   petName: string
   petSpecies: string
+  petAvatarUrl?: string | null
+  petTheme?: PetThemeId | null
   handle: string
   onToggleLike: (postId: string) => void
 }
 
-export function FeedPostCard({
+export const FeedPostCard = memo(function FeedPostCard({
   post,
   petName,
   petSpecies,
+  petAvatarUrl,
+  petTheme,
   handle,
   onToggleLike,
 }: FeedPostCardProps) {
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null)
   const mediaList = post.media ?? []
   const authorName = post.author?.name ?? petName
   const authorSpecies = post.author?.species ?? petSpecies
+  const authorAvatarUrl = post.author
+    ? post.author.profile_picture_url
+    : petAvatarUrl
+  const authorTheme = getPetTheme(post.author?.theme ?? petTheme)
   const authorHandle = post.author
     ? post.author.name.toLowerCase().replace(/[^a-z0-9]+/g, '') ||
       `pet${post.author.id}`
@@ -36,16 +46,26 @@ export function FeedPostCard({
   const authorProfilePath = post.author ? `/pals/${post.author.id}` : null
 
   return (
-    <Card>
+    <Card className="animate-feed-in">
       <article>
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">
             {authorProfilePath ? (
               <Link to={authorProfilePath} className="shrink-0">
-                <Avatar name={authorName} size="md" />
+                <Avatar
+                  name={authorName}
+                  src={authorAvatarUrl}
+                  size="md"
+                  colorClass={`${authorTheme.avatarBg} text-white`}
+                />
               </Link>
             ) : (
-              <Avatar name={authorName} size="md" />
+              <Avatar
+                name={authorName}
+                src={authorAvatarUrl}
+                size="md"
+                colorClass={`${authorTheme.avatarBg} text-white`}
+              />
             )}
             <div>
               <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
@@ -91,9 +111,7 @@ export function FeedPostCard({
         </div>
 
         {post.content && (
-          <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-slate-700">
-            {post.content}
-          </p>
+          <RichTextContent content={post.content} className="mt-3" />
         )}
 
         {mediaList.length > 0 && (
@@ -102,27 +120,45 @@ export function FeedPostCard({
               mediaList.length === 1 ? 'grid-cols-1' : 'grid-cols-2'
             }`}
           >
-            {mediaList.map((item) => (
-              <div
-                key={item.id}
-                className="overflow-hidden rounded-xl border border-slate-200 bg-slate-100"
-              >
-                {item.type === 'video' ? (
-                  <video
-                    src={item.url}
-                    controls
-                    playsInline
-                    className="max-h-96 w-full object-cover"
-                  />
-                ) : (
-                  <img
-                    src={item.url}
-                    alt={item.name}
-                    className="max-h-96 w-full object-cover"
-                  />
-                )}
-              </div>
-            ))}
+            {mediaList.map((item, index) => {
+              const isFullWidth =
+                mediaList.length === 1 ||
+                (mediaList.length === 3 && index === 2)
+              const mediaSizeClass = isFullWidth
+                ? 'max-h-96 w-full object-cover'
+                : 'h-56 w-full object-cover sm:h-64'
+
+              return (
+                <div
+                  key={item.id}
+                  className={`overflow-hidden rounded-xl border border-slate-200 bg-slate-100 ${
+                    mediaList.length === 3 && index === 2 ? 'col-span-2' : ''
+                  }`}
+                >
+                  {item.type === 'video' ? (
+                    <video
+                      src={item.url}
+                      controls
+                      playsInline
+                      className={mediaSizeClass}
+                    />
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setLightboxIndex(index)}
+                      aria-label={`Preview ${item.name}`}
+                      className="block w-full cursor-zoom-in overflow-hidden focus:ring-2 focus:ring-emerald-500/40 focus:outline-none"
+                    >
+                      <img
+                        src={item.url}
+                        alt={item.name}
+                        className={`${mediaSizeClass} transition duration-200 hover:scale-[1.02]`}
+                      />
+                    </button>
+                  )}
+                </div>
+              )
+            })}
           </div>
         )}
 
@@ -132,11 +168,13 @@ export function FeedPostCard({
             onClick={() => onToggleLike(post.id)}
             className={`inline-flex items-center gap-1.5 text-xs font-medium transition ${
               post.liked
-                ? 'text-rose-600'
-                : 'text-slate-500 hover:text-rose-600'
+                ? 'text-emerald-600'
+                : 'text-slate-500 hover:text-emerald-600'
             }`}
           >
-            <Heart className={`h-4 w-4 ${post.liked ? 'fill-current' : ''}`} />
+            <PawPrint
+              className={`h-4 w-4 ${post.liked ? 'fill-current' : ''}`}
+            />
             {post.likes} {post.likes === 1 ? 'Paw' : 'Paws'}
           </button>
 
@@ -151,6 +189,15 @@ export function FeedPostCard({
           </span>
         </div>
       </article>
+
+      {lightboxIndex !== null && (
+        <MediaLightbox
+          media={mediaList}
+          currentIndex={lightboxIndex}
+          onClose={() => setLightboxIndex(null)}
+          onChangeIndex={setLightboxIndex}
+        />
+      )}
     </Card>
   )
-}
+})
