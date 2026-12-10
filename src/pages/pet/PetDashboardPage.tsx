@@ -141,7 +141,11 @@ export function PetDashboardPage() {
       : pet?.accepted_pals_count) ??
     pet?.accepted_pals_count ??
     0
-  const totalPawsCount = posts.reduce((sum, post) => sum + post.likes, 0)
+  const totalPawsCount =
+    pet?.received_paws_count ??
+    posts
+      .filter((post) => !post.author || post.author.id === pet?.id)
+      .reduce((sum, post) => sum + post.likes, 0)
 
   const handle = pet
     ? pet.name.toLowerCase().replace(/[^a-z0-9]+/g, '') || `pet${pet.id}`

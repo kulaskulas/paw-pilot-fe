@@ -57,6 +57,12 @@ export function PalProfilePage() {
   const isLoadingPosts = usePetStore((state) => state.isLoadingPosts)
   const isLoadingMorePosts = usePetStore((state) => state.isLoadingMorePosts)
   const pendingPawPostIds = usePetStore((state) => state.pendingPawPostIds)
+  const receivedPawsDelta = usePetStore(
+    (state) => state.receivedPawsDeltaByPetId[numericPalId] ?? 0,
+  )
+  const clearReceivedPawsDelta = usePetStore(
+    (state) => state.clearReceivedPawsDelta,
+  )
   const posts = usePetStore(
     (state) => state.postsByPetId[numericPalId] ?? EMPTY_POSTS,
   )
@@ -86,6 +92,7 @@ export function PalProfilePage() {
       .getPalProfile(numericPalId)
       .then(async (fetchedPal) => {
         if (!isMounted) return
+        clearReceivedPawsDelta(fetchedPal.id)
         setPal(fetchedPal)
         if (fetchedPal.pal_status) {
           setPalStatus(fetchedPal.id, fetchedPal.pal_status)
@@ -111,7 +118,14 @@ export function PalProfilePage() {
     return () => {
       isMounted = false
     }
-  }, [numericPalId, isValidPalId, profileIncomplete, setPalStatus, fetchPosts])
+  }, [
+    numericPalId,
+    isValidPalId,
+    profileIncomplete,
+    setPalStatus,
+    fetchPosts,
+    clearReceivedPawsDelta,
+  ])
 
   if (profileIncomplete) {
     return <Navigate to="/create-profile" replace />
@@ -122,7 +136,12 @@ export function PalProfilePage() {
     : ''
   const ageLabel = pal ? formatAge(pal.date_of_birth) : null
   const isOwnPet = Boolean(pal && user && pal.user_id === user.id)
-  const totalPawsCount = posts.reduce((sum, post) => sum + post.likes, 0)
+  const totalPawsCount =
+    pal?.received_paws_count !== undefined
+      ? Math.max(0, pal.received_paws_count + receivedPawsDelta)
+      : posts
+          .filter((post) => !post.author || post.author.id === pal?.id)
+          .reduce((sum, post) => sum + post.likes, 0)
   const theme = getPetTheme(pal?.theme)
 
   return (

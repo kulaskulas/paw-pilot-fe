@@ -72,6 +72,7 @@ interface PetState {
   postsByPetId: Record<number, FeedPost[]>
   postPaginationByPetId: Record<number, PostsPagination>
   pendingPawPostIds: Record<string, boolean>
+  receivedPawsDeltaByPetId: Record<number, number>
   isLoadingPets: boolean
   isLoadingPals: boolean
   isLoadingPosts: boolean
@@ -92,6 +93,7 @@ interface PetState {
     payload: CreatePetPostPayload,
   ) => Promise<FeedPost>
   togglePostLike: (petId: number, postId: string) => Promise<void>
+  clearReceivedPawsDelta: (petId: number) => void
   reset: () => void
 }
 
@@ -106,6 +108,7 @@ const initialState = {
   postsByPetId: {} as Record<number, FeedPost[]>,
   postPaginationByPetId: {} as Record<number, PostsPagination>,
   pendingPawPostIds: {} as Record<string, boolean>,
+  receivedPawsDeltaByPetId: {} as Record<number, number>,
   isLoadingPets: false,
   isLoadingPals: false,
   isLoadingPosts: false,
@@ -511,6 +514,7 @@ export const usePetStore = create<PetState>((set, get) => ({
     const prevLikes = targetPost.likes
     const optimisticLiked = !prevLiked
     const optimisticLikes = Math.max(0, prevLikes + (optimisticLiked ? 1 : -1))
+    const authorPetId = targetPost.author?.id ?? petId
 
     const updatePostAcrossFeeds = (
       postsMap: Record<number, FeedPost[]>,
@@ -526,6 +530,8 @@ export const usePetStore = create<PetState>((set, get) => ({
       return nextMap
     }
 
+    const optimisticDelta = optimisticLikes - prevLikes
+
     set((current) => ({
       pendingPawPostIds: { ...current.pendingPawPostIds, [postId]: true },
       postsByPetId: updatePostAcrossFeeds(
@@ -533,16 +539,32 @@ export const usePetStore = create<PetState>((set, get) => ({
         optimisticLiked,
         optimisticLikes,
       ),
+      receivedPawsDeltaByPetId: {
+        ...current.receivedPawsDeltaByPetId,
+        [authorPetId]:
+          (current.receivedPawsDeltaByPetId[authorPetId] ?? 0) +
+          optimisticDelta,
+      },
     }))
 
     try {
       const response = await petPostService.togglePaw(Number(postId))
+      const reconcileDelta = response.paws_count - optimisticLikes
       set((current) => ({
         postsByPetId: updatePostAcrossFeeds(
           current.postsByPetId,
           response.pawed,
           response.paws_count,
         ),
+        receivedPawsDeltaByPetId:
+          reconcileDelta !== 0
+            ? {
+                ...current.receivedPawsDeltaByPetId,
+                [authorPetId]:
+                  (current.receivedPawsDeltaByPetId[authorPetId] ?? 0) +
+                  reconcileDelta,
+              }
+            : current.receivedPawsDeltaByPetId,
       }))
     } catch {
       set((current) => ({
@@ -551,6 +573,12 @@ export const usePetStore = create<PetState>((set, get) => ({
           prevLiked,
           prevLikes,
         ),
+        receivedPawsDeltaByPetId: {
+          ...current.receivedPawsDeltaByPetId,
+          [authorPetId]:
+            (current.receivedPawsDeltaByPetId[authorPetId] ?? 0) -
+            optimisticDelta,
+        },
       }))
     } finally {
       set((current) => {
@@ -559,6 +587,17 @@ export const usePetStore = create<PetState>((set, get) => ({
         return { pendingPawPostIds: nextPending }
       })
     }
+  },
+
+  clearReceivedPawsDelta(petId: number) {
+    set((state) => {
+      if (!(petId in state.receivedPawsDeltaByPetId)) {
+        return state
+      }
+      const next = { ...state.receivedPawsDeltaByPetId }
+      delete next[petId]
+      return { receivedPawsDeltaByPetId: next }
+    })
   },
 
   reset() {

@@ -44,7 +44,7 @@ export function PetProfileCard({
         )}
 
         <div className="px-6 pb-5">
-          <div className="-mt-8 flex items-end justify-between gap-3">
+          <div className="relative z-10 -mt-8 flex items-end justify-between gap-3">
             <Avatar
               name={pet.name}
               src={pet.profile_picture_url}

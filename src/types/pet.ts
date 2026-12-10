@@ -26,6 +26,7 @@ export interface PetProfile {
   theme?: PetThemeId
   is_selected?: boolean
   accepted_pals_count?: number
+  received_paws_count?: number
   pal_status?: PalStatus
   user?: PetOwner
   created_at?: string

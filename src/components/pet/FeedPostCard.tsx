@@ -183,8 +183,8 @@ export const FeedPostCard = memo(function FeedPostCard({
               aria-pressed={post.liked}
               className={`inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium transition active:scale-95 disabled:cursor-wait disabled:opacity-60 ${
                 post.liked
-                  ? 'text-emerald-600'
-                  : 'text-slate-500 hover:text-emerald-600'
+                  ? 'text-rose-600'
+                  : 'text-slate-500 hover:text-rose-600'
               }`}
             >
               <PawPrint
