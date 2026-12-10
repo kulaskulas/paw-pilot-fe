@@ -3,6 +3,7 @@ import type {
   BackendPetPost,
   CreatePetPostPayload,
   PostsPagination,
+  TogglePawResponse,
 } from '../types/pet'
 
 export interface PaginatedPostsResponse {
@@ -52,6 +53,13 @@ export const petPostService = {
       },
     })
 
+    return data
+  },
+
+  async togglePaw(postId: number): Promise<TogglePawResponse> {
+    const { data } = await api.post<TogglePawResponse>('/posts/toggle-paw', {
+      post_id: postId,
+    })
     return data
   },
 }

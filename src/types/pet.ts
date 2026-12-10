@@ -110,6 +110,14 @@ export interface BackendPetPost {
   updated_at?: string
   media?: BackendPostMedia[]
   pet_profile?: PostAuthorPet
+  paws_count?: number
+  pawed_by_me?: boolean
+}
+
+export interface TogglePawResponse {
+  message: string
+  pawed: boolean
+  paws_count: number
 }
 
 export interface CreatePetPostPayload {

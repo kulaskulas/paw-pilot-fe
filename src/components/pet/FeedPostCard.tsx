@@ -19,6 +19,8 @@ interface FeedPostCardProps {
   petAvatarUrl?: string | null
   petTheme?: PetThemeId | null
   handle: string
+  isOwnPost?: boolean
+  isPawPending?: boolean
   onToggleLike: (postId: string) => void
 }
 
@@ -29,6 +31,8 @@ export const FeedPostCard = memo(function FeedPostCard({
   petAvatarUrl,
   petTheme,
   handle,
+  isOwnPost = false,
+  isPawPending = false,
   onToggleLike,
 }: FeedPostCardProps) {
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null)
@@ -163,20 +167,32 @@ export const FeedPostCard = memo(function FeedPostCard({
         )}
 
         <div className="mt-4 flex items-center gap-5 border-t border-slate-100 pt-3">
-          <button
-            type="button"
-            onClick={() => onToggleLike(post.id)}
-            className={`inline-flex items-center gap-1.5 text-xs font-medium transition ${
-              post.liked
-                ? 'text-emerald-600'
-                : 'text-slate-500 hover:text-emerald-600'
-            }`}
-          >
-            <PawPrint
-              className={`h-4 w-4 ${post.liked ? 'fill-current' : ''}`}
-            />
-            {post.likes} {post.likes === 1 ? 'Paw' : 'Paws'}
-          </button>
+          {isOwnPost ? (
+            <span
+              title="You cannot paw your own post"
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-400"
+            >
+              <PawPrint className="h-4 w-4" />
+              {post.likes} {post.likes === 1 ? 'Paw' : 'Paws'}
+            </span>
+          ) : (
+            <button
+              type="button"
+              disabled={isPawPending}
+              onClick={() => onToggleLike(post.id)}
+              aria-pressed={post.liked}
+              className={`inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium transition active:scale-95 disabled:cursor-wait disabled:opacity-60 ${
+                post.liked
+                  ? 'text-emerald-600'
+                  : 'text-slate-500 hover:text-emerald-600'
+              }`}
+            >
+              <PawPrint
+                className={`h-4 w-4 ${post.liked ? 'fill-current' : ''}`}
+              />
+              {post.likes} {post.likes === 1 ? 'Paw' : 'Paws'}
+            </button>
+          )}
 
           <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500">
             <MessageCircle className="h-4 w-4" />

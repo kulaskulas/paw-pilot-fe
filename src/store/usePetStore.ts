@@ -48,8 +48,8 @@ function mapBackendPost(post: BackendPetPost): FeedPost {
     mood: post.tag || 'Update',
     visibility: post.visibility,
     createdAt: formatPostDate(post.created_at),
-    likes: 0,
-    liked: false,
+    likes: post.paws_count ?? 0,
+    liked: Boolean(post.pawed_by_me),
     comments: 0,
     media: post.media?.map((item) => ({
       id: String(item.id),
@@ -71,6 +71,7 @@ interface PetState {
   dismissingPalIds: Record<number, boolean>
   postsByPetId: Record<number, FeedPost[]>
   postPaginationByPetId: Record<number, PostsPagination>
+  pendingPawPostIds: Record<string, boolean>
   isLoadingPets: boolean
   isLoadingPals: boolean
   isLoadingPosts: boolean
@@ -90,7 +91,7 @@ interface PetState {
     petId: number,
     payload: CreatePetPostPayload,
   ) => Promise<FeedPost>
-  togglePostLike: (petId: number, postId: string) => void
+  togglePostLike: (petId: number, postId: string) => Promise<void>
   reset: () => void
 }
 
@@ -104,6 +105,7 @@ const initialState = {
   dismissingPalIds: {} as Record<number, boolean>,
   postsByPetId: {} as Record<number, FeedPost[]>,
   postPaginationByPetId: {} as Record<number, PostsPagination>,
+  pendingPawPostIds: {} as Record<string, boolean>,
   isLoadingPets: false,
   isLoadingPals: false,
   isLoadingPosts: false,
@@ -484,21 +486,79 @@ export const usePetStore = create<PetState>((set, get) => ({
     return created
   },
 
-  togglePostLike(petId: number, postId: string) {
-    set((state) => ({
-      postsByPetId: {
-        ...state.postsByPetId,
-        [petId]: (state.postsByPetId[petId] ?? []).map((post) =>
-          post.id === postId
-            ? {
-                ...post,
-                liked: !post.liked,
-                likes: post.liked ? post.likes - 1 : post.likes + 1,
-              }
-            : post,
-        ),
-      },
+  async togglePostLike(petId: number, postId: string) {
+    const state = get()
+    if (state.pendingPawPostIds[postId]) {
+      return
+    }
+
+    const targetPost = (state.postsByPetId[petId] ?? []).find(
+      (post) => post.id === postId,
+    )
+    if (!targetPost) {
+      return
+    }
+
+    if (
+      state.activePet &&
+      targetPost.author &&
+      targetPost.author.id === state.activePet.id
+    ) {
+      return
+    }
+
+    const prevLiked = targetPost.liked
+    const prevLikes = targetPost.likes
+    const optimisticLiked = !prevLiked
+    const optimisticLikes = Math.max(0, prevLikes + (optimisticLiked ? 1 : -1))
+
+    const updatePostAcrossFeeds = (
+      postsMap: Record<number, FeedPost[]>,
+      liked: boolean,
+      likes: number,
+    ): Record<number, FeedPost[]> => {
+      const nextMap: Record<number, FeedPost[]> = {}
+      for (const [key, list] of Object.entries(postsMap)) {
+        nextMap[Number(key)] = list.map((post) =>
+          post.id === postId ? { ...post, liked, likes } : post,
+        )
+      }
+      return nextMap
+    }
+
+    set((current) => ({
+      pendingPawPostIds: { ...current.pendingPawPostIds, [postId]: true },
+      postsByPetId: updatePostAcrossFeeds(
+        current.postsByPetId,
+        optimisticLiked,
+        optimisticLikes,
+      ),
     }))
+
+    try {
+      const response = await petPostService.togglePaw(Number(postId))
+      set((current) => ({
+        postsByPetId: updatePostAcrossFeeds(
+          current.postsByPetId,
+          response.pawed,
+          response.paws_count,
+        ),
+      }))
+    } catch {
+      set((current) => ({
+        postsByPetId: updatePostAcrossFeeds(
+          current.postsByPetId,
+          prevLiked,
+          prevLikes,
+        ),
+      }))
+    } finally {
+      set((current) => {
+        const nextPending = { ...current.pendingPawPostIds }
+        delete nextPending[postId]
+        return { pendingPawPostIds: nextPending }
+      })
+    }
   },
 
   reset() {

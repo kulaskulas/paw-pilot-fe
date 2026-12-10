@@ -53,6 +53,7 @@ export function PetDashboardPage() {
   const isLoadingPals = usePetStore((state) => state.isLoadingPals)
   const isLoadingPosts = usePetStore((state) => state.isLoadingPosts)
   const isLoadingMorePosts = usePetStore((state) => state.isLoadingMorePosts)
+  const pendingPawPostIds = usePetStore((state) => state.pendingPawPostIds)
   const posts = usePetStore(
     (state) => state.postsByPetId[numericPetId] ?? EMPTY_POSTS,
   )
@@ -234,8 +235,12 @@ export function PetDashboardPage() {
                           petAvatarUrl={pet.profile_picture_url}
                           petTheme={pet.theme}
                           handle={handle}
+                          isOwnPost={
+                            !post.author || post.author.id === pet.id
+                          }
+                          isPawPending={Boolean(pendingPawPostIds[post.id])}
                           onToggleLike={(postId) =>
-                            togglePostLike(pet.id, postId)
+                            void togglePostLike(pet.id, postId)
                           }
                         />
                       ))}

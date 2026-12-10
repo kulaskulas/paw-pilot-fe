@@ -56,6 +56,7 @@ export function PalProfilePage() {
   )
   const isLoadingPosts = usePetStore((state) => state.isLoadingPosts)
   const isLoadingMorePosts = usePetStore((state) => state.isLoadingMorePosts)
+  const pendingPawPostIds = usePetStore((state) => state.pendingPawPostIds)
   const posts = usePetStore(
     (state) => state.postsByPetId[numericPalId] ?? EMPTY_POSTS,
   )
@@ -215,8 +216,13 @@ export function PalProfilePage() {
                         petAvatarUrl={pal.profile_picture_url}
                         petTheme={pal.theme}
                         handle={handle}
+                        isOwnPost={
+                          Boolean(activePet) &&
+                          (post.author?.id ?? pal.id) === activePet?.id
+                        }
+                        isPawPending={Boolean(pendingPawPostIds[post.id])}
                         onToggleLike={(postId) =>
-                          togglePostLike(pal.id, postId)
+                          void togglePostLike(pal.id, postId)
                         }
                       />
                     ))}
