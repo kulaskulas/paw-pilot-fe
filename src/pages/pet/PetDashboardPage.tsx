@@ -1,15 +1,14 @@
 import { useEffect, useState } from 'react'
 import { Link, Navigate, useParams } from 'react-router'
 import axios from 'axios'
+import { Pencil, User as UserIcon } from 'lucide-react'
 import {
   FeedPostCard,
   PalsSuggestionsCard,
-  PetAboutCard,
-  PetHeroCard,
   PetProfileHeader,
   PostComposerCard,
 } from '../../components/pet'
-import { Card, InfiniteScrollTrigger } from '../../components/ui'
+import { Avatar, Card, InfiniteScrollTrigger } from '../../components/ui'
 import { getPetTheme } from '../../config/petThemes'
 import { useAuth } from '../../context/useAuth'
 import { petProfileService } from '../../services/petProfileService'
@@ -17,31 +16,11 @@ import { usePetStore } from '../../store'
 import type { ApiErrorResponse } from '../../types/auth'
 import type { PetProfile } from '../../types/pet'
 
-function formatAge(dateOfBirth: string | null): string | null {
-  if (!dateOfBirth) return null
-  const birthDate = new Date(dateOfBirth)
-  if (Number.isNaN(birthDate.getTime())) return null
-
-  const now = new Date()
-  let years = now.getFullYear() - birthDate.getFullYear()
-  let months = now.getMonth() - birthDate.getMonth()
-
-  if (months < 0) {
-    years -= 1
-    months += 12
-  }
-
-  if (years <= 0) {
-    return months <= 1 ? '1 month old' : `${months} months old`
-  }
-  return years === 1 ? '1 year old' : `${years} years old`
-}
-
 const EMPTY_POSTS: never[] = []
 
 export function PetDashboardPage() {
   const { petId } = useParams<{ petId: string }>()
-  const { user, profileIncomplete } = useAuth()
+  const { profileIncomplete } = useAuth()
 
   const numericPetId = Number(petId)
   const isValidPetId = Number.isInteger(numericPetId) && numericPetId > 0
@@ -150,7 +129,6 @@ export function PetDashboardPage() {
   const handle = pet
     ? pet.name.toLowerCase().replace(/[^a-z0-9]+/g, '') || `pet${pet.id}`
     : ''
-  const ageLabel = pet ? formatAge(pet.date_of_birth) : null
   const theme = getPetTheme(pet?.theme)
 
   return (
@@ -163,7 +141,7 @@ export function PetDashboardPage() {
       <main className="mx-auto max-w-5xl px-4 py-8">
         {isLoading ? (
           <div className="space-y-4">
-            <div className="h-52 animate-pulse rounded-2xl bg-white" />
+            <div className="h-40 animate-pulse rounded-2xl bg-white" />
             <div className="h-40 animate-pulse rounded-2xl bg-white" />
           </div>
         ) : errorMessage || !pet ? (
@@ -179,84 +157,153 @@ export function PetDashboardPage() {
             </Link>
           </Card>
         ) : (
-          <div className="space-y-6">
-            <PetHeroCard
-              pet={pet}
-              handle={handle}
-              ageLabel={ageLabel}
-              postsCount={postPagination?.total ?? posts.length}
-              palsCount={connectedPalsCount}
-              pawsCount={totalPawsCount}
-              isOwnPet={user?.id === pet.user_id}
-              showAddPalAction={user?.id !== pet.user_id}
-            />
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 lg:items-start">
+            <aside className="space-y-4 lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto">
+              {/* Compact Pet Profile Summary Card */}
+              <Card padding="none" className="overflow-hidden">
+                {pet.cover_photo_url ? (
+                  <div className="h-20 w-full overflow-hidden bg-slate-200">
+                    <img
+                      src={pet.cover_photo_url}
+                      alt={`${pet.name}'s cover`}
+                      className="h-full w-full object-cover"
+                    />
+                  </div>
+                ) : (
+                  <div
+                    className={`h-20 w-full bg-gradient-to-r ${theme.bannerGradient}`}
+                  />
+                )}
 
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 lg:items-start">
-              <aside className="space-y-4 lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto">
-                <PetAboutCard pet={pet} ownerName={user?.name} />
-                <PalsSuggestionsCard
-                  petName={pet.name}
-                  petSpecies={pet.species}
-                  pals={palSuggestions}
-                  connectedCount={connectedPalsCount}
-                  isLoading={isLoadingPals}
-                  pendingPalIds={pendingPalIds}
-                  dismissingPalIds={dismissingPalIds}
-                  onAddPal={(palId) => void addPal(palId)}
-                />
-              </aside>
-
-              <div className="space-y-5 lg:col-span-2">
-                <PostComposerCard
-                  petName={pet.name}
-                  petAvatarUrl={pet.profile_picture_url}
-                  petTheme={pet.theme}
-                  onPublish={async (payload) => {
-                    await createPost(pet.id, payload)
-                  }}
-                />
-
-                <div className="space-y-4">
-                  {isLoadingPosts && posts.length === 0 ? (
-                    <div className="h-36 animate-pulse rounded-2xl border border-slate-200 bg-white" />
-                  ) : posts.length === 0 ? (
-                    <Card className="py-10 text-center">
-                      <p className="text-sm font-medium text-slate-500">
-                        No posts yet
-                      </p>
-                      <p className="mt-1 text-xs text-slate-400">
-                        Share {pet.name}&apos;s first update or photo above!
-                      </p>
-                    </Card>
-                  ) : (
-                    <>
-                      {posts.map((post) => (
-                        <FeedPostCard
-                          key={post.id}
-                          post={post}
-                          petName={pet.name}
-                          petSpecies={pet.species}
-                          petAvatarUrl={pet.profile_picture_url}
-                          petTheme={pet.theme}
-                          handle={handle}
-                          isOwnPost={
-                            !post.author || post.author.id === pet.id
-                          }
-                          isPawPending={Boolean(pendingPawPostIds[post.id])}
-                          onToggleLike={(postId) =>
-                            void togglePostLike(pet.id, postId)
-                          }
-                        />
-                      ))}
-
-                      <InfiniteScrollTrigger
-                        hasMore={Boolean(postPagination?.has_more)}
-                        isLoading={isLoadingMorePosts}
-                        onLoadMore={() => void fetchMorePosts(pet.id)}
+                <div className="px-5 pb-5">
+                  <div className="relative z-10 -mt-9 flex items-end justify-between gap-2">
+                    <Link
+                      to={`/pets/${pet.id}/profile`}
+                      className="group shrink-0"
+                    >
+                      <Avatar
+                        name={pet.name}
+                        src={pet.profile_picture_url}
+                        size="lg"
+                        shape="rounded"
+                        colorClass={`border-4 border-white ${theme.avatarBg} text-white shadow-sm transition group-hover:scale-[1.03]`}
                       />
-                    </>
-                  )}
+                    </Link>
+
+                    <span
+                      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${theme.badgeClass}`}
+                    >
+                      {pet.species}
+                    </span>
+                  </div>
+
+                  <div className="mt-3">
+                    <Link
+                      to={`/pets/${pet.id}/profile`}
+                      className="text-lg font-bold text-slate-900 hover:underline"
+                    >
+                      {pet.name}
+                    </Link>
+                    <p className="text-xs text-slate-500">@{handle}</p>
+                  </div>
+
+                  <div className="mt-4 grid grid-cols-2 gap-2 border-y border-slate-100 py-3 text-center">
+                    <Link
+                      to="/pals/lists"
+                      className="rounded-lg py-1 transition hover:bg-slate-50"
+                    >
+                      <p className="text-base font-bold text-slate-900">
+                        {connectedPalsCount}
+                      </p>
+                      <p className="text-xs text-slate-500">Pals</p>
+                    </Link>
+                    <div className="py-1">
+                      <p className="text-base font-bold text-slate-900">
+                        {totalPawsCount}
+                      </p>
+                      <p className="text-xs text-slate-500">Paws</p>
+                    </div>
+                  </div>
+
+                  <div className="mt-4 flex items-center gap-2">
+                    <Link
+                      to={`/pets/${pet.id}/profile`}
+                      className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold text-white transition ${theme.brandBg} ${theme.brandHoverBg}`}
+                    >
+                      <UserIcon className="h-3.5 w-3.5" />
+                      View profile
+                    </Link>
+                    <Link
+                      to={`/pets/${pet.id}/edit`}
+                      aria-label={`Edit ${pet.name}'s profile`}
+                      className="inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white p-2 text-slate-600 transition hover:bg-slate-50 hover:text-slate-900"
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                    </Link>
+                  </div>
                 </div>
+              </Card>
+
+              <PalsSuggestionsCard
+                petName={pet.name}
+                petSpecies={pet.species}
+                pals={palSuggestions}
+                connectedCount={connectedPalsCount}
+                isLoading={isLoadingPals}
+                pendingPalIds={pendingPalIds}
+                dismissingPalIds={dismissingPalIds}
+                onAddPal={(palId) => void addPal(palId)}
+              />
+            </aside>
+
+            <div className="space-y-5 lg:col-span-2">
+              <PostComposerCard
+                petName={pet.name}
+                petAvatarUrl={pet.profile_picture_url}
+                petTheme={pet.theme}
+                onPublish={async (payload) => {
+                  await createPost(pet.id, payload)
+                }}
+              />
+
+              <div className="space-y-4">
+                {isLoadingPosts && posts.length === 0 ? (
+                  <div className="h-36 animate-pulse rounded-2xl border border-slate-200 bg-white" />
+                ) : posts.length === 0 ? (
+                  <Card className="py-10 text-center">
+                    <p className="text-sm font-medium text-slate-500">
+                      No posts yet
+                    </p>
+                    <p className="mt-1 text-xs text-slate-400">
+                      Share {pet.name}&apos;s first update or photo above!
+                    </p>
+                  </Card>
+                ) : (
+                  <>
+                    {posts.map((post) => (
+                      <FeedPostCard
+                        key={post.id}
+                        post={post}
+                        petName={pet.name}
+                        petSpecies={pet.species}
+                        petAvatarUrl={pet.profile_picture_url}
+                        petTheme={pet.theme}
+                        handle={handle}
+                        isOwnPost={!post.author || post.author.id === pet.id}
+                        isPawPending={Boolean(pendingPawPostIds[post.id])}
+                        onToggleLike={(postId) =>
+                          void togglePostLike(pet.id, postId)
+                        }
+                      />
+                    ))}
+
+                    <InfiniteScrollTrigger
+                      hasMore={Boolean(postPagination?.has_more)}
+                      isLoading={isLoadingMorePosts}
+                      onLoadMore={() => void fetchMorePosts(pet.id)}
+                    />
+                  </>
+                )}
               </div>
             </div>
           </div>

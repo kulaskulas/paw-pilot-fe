@@ -222,7 +222,7 @@ export function EditPetProfilePage() {
         theme,
       })
       updatePetInStore(response.pet)
-      navigate(`/pets/${pet.id}`, { replace: true })
+      navigate(`/pets/${pet.id}/profile`, { replace: true })
     } catch (error: unknown) {
       if (axios.isAxiosError<ApiErrorResponse>(error)) {
         const data = error.response?.data
@@ -257,7 +257,7 @@ export function EditPetProfilePage() {
 
       <main className="mx-auto max-w-2xl px-4 py-8">
         <Link
-          to={pet ? `/pets/${pet.id}` : '/pets'}
+          to={pet ? `/pets/${pet.id}/profile` : '/pets'}
           className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 transition hover:text-slate-900"
         >
           <ArrowLeft className="h-4 w-4" />
@@ -637,7 +637,7 @@ export function EditPetProfilePage() {
 
               <div className="mt-6 flex items-center gap-3">
                 <Link
-                  to={`/pets/${pet.id}`}
+                  to={`/pets/${pet.id}/profile`}
                   className="flex flex-1 items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
                 >
                   Cancel

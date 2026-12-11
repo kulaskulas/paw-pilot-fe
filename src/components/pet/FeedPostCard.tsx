@@ -47,7 +47,11 @@ export const FeedPostCard = memo(function FeedPostCard({
     ? post.author.name.toLowerCase().replace(/[^a-z0-9]+/g, '') ||
       `pet${post.author.id}`
     : handle
-  const authorProfilePath = post.author ? `/pals/${post.author.id}` : null
+  const authorProfilePath = post.author
+    ? isOwnPost
+      ? `/pets/${post.author.id}/profile`
+      : `/pals/${post.author.id}`
+    : null
 
   return (
     <Card className="animate-feed-in">

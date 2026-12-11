@@ -189,10 +189,10 @@ export function PalProfilePage() {
               actionSlot={
                 isOwnPet ? (
                   <Link
-                    to={`/pets/${pal.id}`}
+                    to={`/pets/${pal.id}/profile`}
                     className="inline-flex items-center rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-emerald-700"
                   >
-                    Open my dashboard
+                    View my profile
                   </Link>
                 ) : (
                   <AddPalButton

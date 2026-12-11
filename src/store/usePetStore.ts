@@ -71,12 +71,16 @@ interface PetState {
   dismissingPalIds: Record<number, boolean>
   postsByPetId: Record<number, FeedPost[]>
   postPaginationByPetId: Record<number, PostsPagination>
+  profilePostsByPetId: Record<number, FeedPost[]>
+  profilePostPaginationByPetId: Record<number, PostsPagination>
   pendingPawPostIds: Record<string, boolean>
   receivedPawsDeltaByPetId: Record<number, number>
   isLoadingPets: boolean
   isLoadingPals: boolean
   isLoadingPosts: boolean
   isLoadingMorePosts: boolean
+  isLoadingProfilePosts: boolean
+  isLoadingMoreProfilePosts: boolean
   fetchPets: () => Promise<PetProfile[]>
   selectPet: (petId: number) => Promise<void>
   setActivePet: (pet: PetProfile | null) => void
@@ -88,6 +92,8 @@ interface PetState {
   confirmPal: (palId: number) => Promise<void>
   fetchPosts: (petId: number) => Promise<FeedPost[]>
   fetchMorePosts: (petId: number) => Promise<FeedPost[]>
+  fetchProfilePosts: (petId: number) => Promise<FeedPost[]>
+  fetchMoreProfilePosts: (petId: number) => Promise<FeedPost[]>
   createPost: (
     petId: number,
     payload: CreatePetPostPayload,
@@ -107,12 +113,16 @@ const initialState = {
   dismissingPalIds: {} as Record<number, boolean>,
   postsByPetId: {} as Record<number, FeedPost[]>,
   postPaginationByPetId: {} as Record<number, PostsPagination>,
+  profilePostsByPetId: {} as Record<number, FeedPost[]>,
+  profilePostPaginationByPetId: {} as Record<number, PostsPagination>,
   pendingPawPostIds: {} as Record<string, boolean>,
   receivedPawsDeltaByPetId: {} as Record<number, number>,
   isLoadingPets: false,
   isLoadingPals: false,
   isLoadingPosts: false,
   isLoadingMorePosts: false,
+  isLoadingProfilePosts: false,
+  isLoadingMoreProfilePosts: false,
 }
 
 export const usePetStore = create<PetState>((set, get) => ({
@@ -182,24 +192,29 @@ export const usePetStore = create<PetState>((set, get) => ({
         setStoredPetTheme(updatedPet.theme)
       }
 
-      const nextPostsByPetId: Record<number, FeedPost[]> = {}
-      for (const [petIdKey, postList] of Object.entries(state.postsByPetId)) {
-        nextPostsByPetId[Number(petIdKey)] = postList.map((post) =>
-          post.author?.id === updatedPet.id
-            ? {
-                ...post,
-                author: {
-                  ...post.author,
-                  name: updatedPet.name,
-                  species: updatedPet.species,
-                  breed: updatedPet.breed,
-                  profile_picture: updatedPet.profile_picture,
-                  profile_picture_url: updatedPet.profile_picture_url,
-                  theme: updatedPet.theme,
-                },
-              }
-            : post,
-        )
+      const syncAuthor = (
+        map: Record<number, FeedPost[]>,
+      ): Record<number, FeedPost[]> => {
+        const nextMap: Record<number, FeedPost[]> = {}
+        for (const [petIdKey, postList] of Object.entries(map)) {
+          nextMap[Number(petIdKey)] = postList.map((post) =>
+            post.author?.id === updatedPet.id
+              ? {
+                  ...post,
+                  author: {
+                    ...post.author,
+                    name: updatedPet.name,
+                    species: updatedPet.species,
+                    breed: updatedPet.breed,
+                    profile_picture: updatedPet.profile_picture,
+                    profile_picture_url: updatedPet.profile_picture_url,
+                    theme: updatedPet.theme,
+                  },
+                }
+              : post,
+          )
+        }
+        return nextMap
       }
 
       return {
@@ -210,7 +225,8 @@ export const usePetStore = create<PetState>((set, get) => ({
           state.activePet?.id === updatedPet.id
             ? { ...state.activePet, ...updatedPet }
             : state.activePet,
-        postsByPetId: nextPostsByPetId,
+        postsByPetId: syncAuthor(state.postsByPetId),
+        profilePostsByPetId: syncAuthor(state.profilePostsByPetId),
       }
     })
   },
@@ -463,12 +479,91 @@ export const usePetStore = create<PetState>((set, get) => ({
     }
   },
 
+  async fetchProfilePosts(petId: number) {
+    set({ isLoadingProfilePosts: true })
+    try {
+      const { posts: backendPosts, pagination } =
+        await petPostService.getPosts(petId, 1, 'own')
+      const mapped = backendPosts.map(mapBackendPost)
+      set((state) => ({
+        profilePostsByPetId: {
+          ...state.profilePostsByPetId,
+          [petId]: mapped,
+        },
+        profilePostPaginationByPetId: {
+          ...state.profilePostPaginationByPetId,
+          [petId]: pagination,
+        },
+        isLoadingProfilePosts: false,
+      }))
+      return mapped
+    } catch (error) {
+      set({ isLoadingProfilePosts: false })
+      throw error
+    }
+  },
+
+  async fetchMoreProfilePosts(petId: number) {
+    const {
+      isLoadingProfilePosts,
+      isLoadingMoreProfilePosts,
+      profilePostPaginationByPetId,
+    } = get()
+    const currentPagination = profilePostPaginationByPetId[petId]
+
+    if (
+      isLoadingProfilePosts ||
+      isLoadingMoreProfilePosts ||
+      !currentPagination ||
+      !currentPagination.has_more
+    ) {
+      return []
+    }
+
+    const nextPage = currentPagination.current_page + 1
+    set({ isLoadingMoreProfilePosts: true })
+
+    try {
+      const [{ posts: backendPosts, pagination }] = await Promise.all([
+        petPostService.getPosts(petId, nextPage, 'own'),
+        new Promise((resolve) => window.setTimeout(resolve, 400)),
+      ])
+      const mapped = backendPosts.map(mapBackendPost)
+
+      set((state) => {
+        const existing = state.profilePostsByPetId[petId] ?? []
+        const existingIds = new Set(existing.map((post) => post.id))
+        const uniqueNext = mapped.filter((post) => !existingIds.has(post.id))
+
+        return {
+          profilePostsByPetId: {
+            ...state.profilePostsByPetId,
+            [petId]: [...existing, ...uniqueNext],
+          },
+          profilePostPaginationByPetId: {
+            ...state.profilePostPaginationByPetId,
+            [petId]: pagination,
+          },
+          isLoadingMoreProfilePosts: false,
+        }
+      })
+
+      return mapped
+    } catch (error) {
+      set({ isLoadingMoreProfilePosts: false })
+      throw error
+    }
+  },
+
   async createPost(petId: number, payload: CreatePetPostPayload) {
     const response = await petPostService.createPost(payload)
     const created = mapBackendPost(response.pet_post)
 
     set((state) => {
       const currentPagination = state.postPaginationByPetId[petId]
+      const currentProfilePagination = state.profilePostPaginationByPetId[petId]
+      const hasLoadedProfilePosts = petId in state.profilePostsByPetId
+
       return {
         postsByPetId: {
           ...state.postsByPetId,
@@ -483,6 +578,21 @@ export const usePetStore = create<PetState>((set, get) => ({
               },
             }
           : state.postPaginationByPetId,
+        profilePostsByPetId: hasLoadedProfilePosts
+          ? {
+              ...state.profilePostsByPetId,
+              [petId]: [created, ...(state.profilePostsByPetId[petId] ?? [])],
+            }
+          : state.profilePostsByPetId,
+        profilePostPaginationByPetId: currentProfilePagination
+          ? {
+              ...state.profilePostPaginationByPetId,
+              [petId]: {
+                ...currentProfilePagination,
+                total: currentProfilePagination.total + 1,
+              },
+            }
+          : state.profilePostPaginationByPetId,
       }
     })
 

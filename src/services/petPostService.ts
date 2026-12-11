@@ -11,14 +11,18 @@ export interface PaginatedPostsResponse {
   pagination: PostsPagination
 }
 
+export type PostFeedScope = 'feed' | 'own'
+
 export const petPostService = {
   async getPosts(
     petProfileId?: number,
     page = 1,
+    scope: PostFeedScope = 'feed',
   ): Promise<PaginatedPostsResponse> {
     const { data } = await api.get<PaginatedPostsResponse>('/posts', {
       params: {
         ...(petProfileId ? { pet_profile_id: petProfileId } : {}),
+        ...(scope === 'own' ? { scope: 'own' } : {}),
         page,
       },
     })

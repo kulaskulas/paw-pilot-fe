@@ -244,8 +244,26 @@ export function PetProfileHeader({
           </div>
         )}
 
-        {/* Right: Notifications, Primary Action & Account Dropdown */}
+        {/* Right: Profile, Notifications, Primary Action & Account Dropdown */}
         <div className="order-2 flex shrink-0 items-center gap-2 md:order-3">
+          {selectedPet && (
+            <Link
+              to={`/pets/${selectedPet.id}/profile`}
+              aria-label={`View ${selectedPet.name}'s profile`}
+              className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+            >
+              <Avatar
+                name={selectedPet.name}
+                src={selectedPet.profile_picture_url}
+                size="xs"
+                colorClass={`${theme.avatarBg} text-white`}
+              />
+              <span className="hidden max-w-24 truncate sm:inline">
+                {selectedPet.name}
+              </span>
+            </Link>
+          )}
+
           <PalNotificationsMenu />
 
           <Link
