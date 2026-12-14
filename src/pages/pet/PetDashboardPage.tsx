@@ -1,14 +1,15 @@
 import { useEffect, useState } from 'react'
 import { Link, Navigate, useParams } from 'react-router'
 import axios from 'axios'
-import { Pencil, User as UserIcon } from 'lucide-react'
 import {
   FeedPostCard,
+  NearbyVetClinicsCard,
   PalsSuggestionsCard,
   PetProfileHeader,
   PostComposerCard,
+  RecommendedProductsCard,
 } from '../../components/pet'
-import { Avatar, Card, InfiniteScrollTrigger } from '../../components/ui'
+import { Card, InfiniteScrollTrigger } from '../../components/ui'
 import { getPetTheme } from '../../config/petThemes'
 import { useAuth } from '../../context/useAuth'
 import { petProfileService } from '../../services/petProfileService'
@@ -120,11 +121,6 @@ export function PetDashboardPage() {
       : pet?.accepted_pals_count) ??
     pet?.accepted_pals_count ??
     0
-  const totalPawsCount =
-    pet?.received_paws_count ??
-    posts
-      .filter((post) => !post.author || post.author.id === pet?.id)
-      .reduce((sum, post) => sum + post.likes, 0)
 
   const handle = pet
     ? pet.name.toLowerCase().replace(/[^a-z0-9]+/g, '') || `pet${pet.id}`
@@ -159,91 +155,6 @@ export function PetDashboardPage() {
         ) : (
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 lg:items-start">
             <aside className="space-y-4 lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto">
-              {/* Compact Pet Profile Summary Card */}
-              <Card padding="none" className="overflow-hidden">
-                {pet.cover_photo_url ? (
-                  <div className="h-20 w-full overflow-hidden bg-slate-200">
-                    <img
-                      src={pet.cover_photo_url}
-                      alt={`${pet.name}'s cover`}
-                      className="h-full w-full object-cover"
-                    />
-                  </div>
-                ) : (
-                  <div
-                    className={`h-20 w-full bg-gradient-to-r ${theme.bannerGradient}`}
-                  />
-                )}
-
-                <div className="px-5 pb-5">
-                  <div className="relative z-10 -mt-9 flex items-end justify-between gap-2">
-                    <Link
-                      to={`/pets/${pet.id}/profile`}
-                      className="group shrink-0"
-                    >
-                      <Avatar
-                        name={pet.name}
-                        src={pet.profile_picture_url}
-                        size="lg"
-                        shape="rounded"
-                        colorClass={`border-4 border-white ${theme.avatarBg} text-white shadow-sm transition group-hover:scale-[1.03]`}
-                      />
-                    </Link>
-
-                    <span
-                      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${theme.badgeClass}`}
-                    >
-                      {pet.species}
-                    </span>
-                  </div>
-
-                  <div className="mt-3">
-                    <Link
-                      to={`/pets/${pet.id}/profile`}
-                      className="text-lg font-bold text-slate-900 hover:underline"
-                    >
-                      {pet.name}
-                    </Link>
-                    <p className="text-xs text-slate-500">@{handle}</p>
-                  </div>
-
-                  <div className="mt-4 grid grid-cols-2 gap-2 border-y border-slate-100 py-3 text-center">
-                    <Link
-                      to="/pals/lists"
-                      className="rounded-lg py-1 transition hover:bg-slate-50"
-                    >
-                      <p className="text-base font-bold text-slate-900">
-                        {connectedPalsCount}
-                      </p>
-                      <p className="text-xs text-slate-500">Pals</p>
-                    </Link>
-                    <div className="py-1">
-                      <p className="text-base font-bold text-slate-900">
-                        {totalPawsCount}
-                      </p>
-                      <p className="text-xs text-slate-500">Paws</p>
-                    </div>
-                  </div>
-
-                  <div className="mt-4 flex items-center gap-2">
-                    <Link
-                      to={`/pets/${pet.id}/profile`}
-                      className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold text-white transition ${theme.brandBg} ${theme.brandHoverBg}`}
-                    >
-                      <UserIcon className="h-3.5 w-3.5" />
-                      View profile
-                    </Link>
-                    <Link
-                      to={`/pets/${pet.id}/edit`}
-                      aria-label={`Edit ${pet.name}'s profile`}
-                      className="inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white p-2 text-slate-600 transition hover:bg-slate-50 hover:text-slate-900"
-                    >
-                      <Pencil className="h-3.5 w-3.5" />
-                    </Link>
-                  </div>
-                </div>
-              </Card>
-
               <PalsSuggestionsCard
                 petName={pet.name}
                 petSpecies={pet.species}
@@ -254,6 +165,14 @@ export function PetDashboardPage() {
                 dismissingPalIds={dismissingPalIds}
                 onAddPal={(palId) => void addPal(palId)}
               />
+
+              <RecommendedProductsCard
+                petName={pet.name}
+                petSpecies={pet.species}
+                petTheme={pet.theme}
+              />
+
+              <NearbyVetClinicsCard petTheme={pet.theme} />
             </aside>
 
             <div className="space-y-5 lg:col-span-2">

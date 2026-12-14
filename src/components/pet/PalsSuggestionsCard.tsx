@@ -1,3 +1,4 @@
+import { Link } from 'react-router'
 import type { SearchablePal } from '../../types/pet'
 import { Badge, Card } from '../ui'
 import { PalListItem } from './PalListItem'
@@ -23,6 +24,10 @@ export function PalsSuggestionsCard({
   dismissingPalIds = {},
   onAddPal,
 }: PalsSuggestionsCardProps) {
+  if (!isLoading && pals.length === 0) {
+    return null
+  }
+
   return (
     <Card id="find-pals" tone="amber">
       <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
@@ -34,7 +39,13 @@ export function PalsSuggestionsCard({
             Connect {petName} with other {petSpecies.toLowerCase()}s
           </p>
         </div>
-        <Badge variant="amber">{connectedCount} Pals</Badge>
+        <Link
+          to="/pals/lists"
+          className="transition hover:opacity-80"
+          title="View my pals"
+        >
+          <Badge variant="amber">{connectedCount} Pals</Badge>
+        </Link>
       </div>
 
       {isLoading ? (
@@ -46,10 +57,6 @@ export function PalsSuggestionsCard({
             />
           ))}
         </div>
-      ) : pals.length === 0 ? (
-        <p className="mt-4 py-3 text-center text-xs text-slate-400">
-          No {petSpecies.toLowerCase()} pals found yet.
-        </p>
       ) : (
         <ul className="mt-4 space-y-3 overflow-x-hidden">
           {pals.map((pal) => (
