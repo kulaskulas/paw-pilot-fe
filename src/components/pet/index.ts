@@ -1,5 +1,6 @@
 export { AddPalButton, type PalStatus } from './AddPalButton'
 export { FeedPostCard } from './FeedPostCard'
+export { GroupsSuggestionsCard } from './GroupsSuggestionsCard'
 export { NearbyVetClinicsCard } from './NearbyVetClinicsCard'
 export { PalListItem } from './PalListItem'
 export { PalNotificationsMenu } from './PalNotificationsMenu'

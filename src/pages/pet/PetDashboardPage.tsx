@@ -3,6 +3,7 @@ import { Link, Navigate, useParams } from 'react-router'
 import axios from 'axios'
 import {
   FeedPostCard,
+  GroupsSuggestionsCard,
   NearbyVetClinicsCard,
   PalsSuggestionsCard,
   PetProfileHeader,
@@ -164,6 +165,11 @@ export function PetDashboardPage() {
                 pendingPalIds={pendingPalIds}
                 dismissingPalIds={dismissingPalIds}
                 onAddPal={(palId) => void addPal(palId)}
+              />
+
+              <GroupsSuggestionsCard
+                petSpecies={pet.species}
+                petTheme={pet.theme}
               />
 
               <RecommendedProductsCard
